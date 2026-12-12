@@ -1,0 +1,2080 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panteón de Roma · Guía Arquitectónica Interactiva</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #060b14;
+            --bg-secondary: #0c1628;
+            --grid-line: rgba(56, 189, 248, 0.065);
+            --wire-primary: #38bdf8;
+            --wire-secondary: rgba(56, 189, 248, 0.36);
+            --wire-faint: rgba(56, 189, 248, 0.14);
+            --wire-highlight: #e0f2fe;
+            --hud-bg: rgba(9, 16, 31, 0.84);
+            --hud-border: rgba(56, 189, 248, 0.28);
+            --text-main: #f0f9ff;
+            --text-muted: #7dd3fc;
+            --accent: #38bdf8;
+            --card-inner: rgba(2, 6, 23, 0.55);
+        }
+
+        [data-theme="blueprint"] {
+            --bg-primary: #09223b;
+            --bg-secondary: #0f355c;
+            --grid-line: rgba(255, 255, 255, 0.08);
+            --wire-primary: #ffffff;
+            --wire-secondary: rgba(255, 255, 255, 0.45);
+            --wire-faint: rgba(255, 255, 255, 0.18);
+            --wire-highlight: #fef08a;
+            --hud-bg: rgba(9, 34, 59, 0.86);
+            --hud-border: rgba(255, 255, 255, 0.34);
+            --text-main: #ffffff;
+            --text-muted: #bae6fd;
+            --accent: #fef08a;
+            --card-inner: rgba(6, 22, 40, 0.55);
+        }
+
+        [data-theme="paper"] {
+            --bg-primary: #f5f2eb;
+            --bg-secondary: #e8e2d5;
+            --grid-line: rgba(15, 23, 42, 0.06);
+            --wire-primary: #1e293b;
+            --wire-secondary: rgba(30, 41, 59, 0.38);
+            --wire-faint: rgba(30, 41, 59, 0.15);
+            --wire-highlight: #0284c7;
+            --hud-bg: rgba(245, 242, 235, 0.90);
+            --hud-border: rgba(30, 41, 59, 0.25);
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --accent: #0284c7;
+            --card-inner: rgba(226, 220, 208, 0.65);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow-x: hidden;
+            transition: background-color 0.45s ease, color 0.45s ease;
+        }
+
+        /* Pista de desplazamiento de 550vh */
+        .scroll-track {
+            height: 550vh;
+            width: 100%;
+            position: relative;
+        }
+
+        /* Escenario fijo a pantalla completa */
+        .viewport-stage {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 50% 45%, var(--bg-secondary) 0%, var(--bg-primary) 88%);
+            overflow: hidden;
+            z-index: 1;
+            touch-action: pan-y;
+        }
+
+        .viewport-stage.look-mode {
+            touch-action: none;
+            cursor: grab;
+        }
+
+        .viewport-stage.look-mode:active {
+            cursor: grabbing;
+        }
+
+        /* Cuadrícula técnica de fondo */
+        .cad-grid {
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            z-index: 2;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .hud-panel {
+            background: var(--hud-bg);
+            border: 1px solid var(--hud-border);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            transition: background-color 0.35s ease, border-color 0.35s ease;
+        }
+
+        .card-subbox {
+            background: var(--card-inner);
+            border: 1px solid var(--hud-border);
+        }
+
+        /* Capa de Hotspots 3D interactivos */
+        .hotspot-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 15;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .hotspot-node {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            pointer-events: auto;
+            cursor: pointer;
+            transition: opacity 0.25s ease, transform 0.2s ease;
+        }
+
+        .hotspot-node:hover {
+            transform: translate(-50%, -50%) scale(1.1);
+            z-index: 25;
+        }
+
+        @keyframes pulseRing {
+            0% { transform: scale(0.85); opacity: 0.9; }
+            70% { transform: scale(2.2); opacity: 0; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+
+        .hotspot-pulse {
+            animation: pulseRing 2.2s infinite cubic-bezier(0.24, 0, 0.38, 1);
+        }
+
+        @keyframes scrollBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(6px); }
+        }
+
+        .animate-scroll-hint {
+            animation: scrollBounce 1.8s infinite ease-in-out;
+        }
+
+        /* Scrollbar sutil dentro de la cartela didáctica en pantallas pequeñas */
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body data-theme="cyan">
+
+    <!-- Pista de desplazamiento virtual de 550vh -->
+    <div class="scroll-track" id="scrollTrack"></div>
+
+    <!-- Escenario principal fijo -->
+    <div class="viewport-stage" id="viewportStage">
+        <div class="cad-grid"></div>
+        <canvas id="pantheonCanvas"></canvas>
+
+        <!-- Capa de Hotspots 3D flotantes -->
+        <div class="hotspot-layer" id="hotspotLayer"></div>
+
+        <!-- Barra Superior Museográfica -->
+        <header class="fixed top-3.5 left-3.5 right-3.5 z-30 flex flex-wrap items-center justify-between gap-2.5 pointer-events-none">
+            <div class="hud-panel rounded-xl px-4 py-2.5 pointer-events-auto flex items-center gap-3 shadow-lg">
+                <div class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></div>
+                <div>
+                    <div class="text-[10px] uppercase tracking-widest font-mono-tech opacity-75">ROMA · 125 d.C. · MUSEO DIGITAL 3D</div>
+                    <h1 class="text-sm sm:text-base font-semibold tracking-tight leading-tight">PANTEÓN DE ROMA · Guía Arquitectónica Interactiva</h1>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+                <button id="btn-center-view" class="hidden hud-panel rounded-xl px-3 py-2 text-xs font-mono-tech uppercase tracking-wider hover:opacity-90 active:scale-95 transition cursor-pointer shadow-lg border-amber-400/50 text-amber-300" title="Centrar orientación de la mirada">
+                    ⌖ Centrar Mirada
+                </button>
+                <button id="btn-autoplay" class="hud-panel rounded-xl px-3.5 py-2 text-xs font-mono-tech uppercase tracking-wider hover:opacity-90 active:scale-95 transition cursor-pointer flex items-center gap-1.5 shadow-lg" title="Reproducir o pausar el recorrido guiado">
+                    <span id="play-icon">▶</span>
+                    <span id="play-label">Recorrido Guiado</span>
+                </button>
+                <button id="btn-sun" class="hud-panel rounded-xl px-3 py-2 text-xs font-mono-tech uppercase tracking-wider hover:opacity-90 active:scale-95 transition cursor-pointer shadow-lg" title="Alternar movimiento solar">
+                    Luz Solar: <span id="sun-mode">Movimiento</span>
+                </button>
+                <button id="btn-theme" class="hud-panel rounded-xl px-3 py-2 text-xs font-mono-tech uppercase tracking-wider hover:opacity-90 active:scale-95 transition cursor-pointer shadow-lg" title="Cambiar estilo visual">
+                    Visión: <span id="theme-name">CAD Cian</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Aviso Superior de Exploración Libre 360° (Lección 05) -->
+        <div id="look-360-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-opacity duration-300 w-max max-w-[92vw]">
+            <div class="hud-panel rounded-full px-4 py-1.5 text-[11px] sm:text-xs font-mono-tech tracking-wide flex items-center gap-2 shadow-xl border-amber-300/40">
+                <span class="text-amber-300 text-sm">↻</span>
+                <span>Arrastra para girar la mirada 360° (o usa WASD/Flechas) · Pulsa un nodo para ver su ficha</span>
+            </div>
+        </div>
+
+        <!-- Barra Vertical Derecha de Progreso y Salto entre las 5 Lecciones -->
+        <nav aria-label="Progreso de lecciones" class="fixed right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 flex flex-col items-end gap-2.5 pointer-events-auto">
+            <div class="hud-panel rounded-2xl p-2 sm:p-2.5 flex flex-col items-center gap-2 shadow-xl">
+                <div id="scroll-pct" class="text-[10px] font-mono-tech font-semibold opacity-85">0%</div>
+
+                <!-- Pista vertical clicable -->
+                <div id="v-progress-track" class="relative w-2 h-44 sm:h-56 rounded-full bg-slate-700/45 cursor-pointer overflow-hidden" title="Haz clic para desplazarte por las 5 lecciones">
+                    <div id="v-progress-bar" class="w-full bg-sky-400 rounded-full transition-all duration-75" style="height: 0%;"></div>
+                </div>
+
+                <!-- 5 Marcadores de Lección -->
+                <div class="flex flex-col gap-1.5 mt-1">
+                    <button data-jump="0.00" class="lesson-dot w-6 h-6 rounded-lg text-[10px] font-mono-tech font-semibold border border-transparent hover:border-sky-400/50 transition cursor-pointer flex items-center justify-center" title="Lección 01: Proporción Áurea y Esfera Perfecta">01</button>
+                    <button data-jump="0.32" class="lesson-dot w-6 h-6 rounded-lg text-[10px] font-mono-tech font-semibold border border-transparent hover:border-sky-400/50 transition cursor-pointer flex items-center justify-center" title="Lección 02: Anatomía Constructiva (Despiece)">02</button>
+                    <button data-jump="0.58" class="lesson-dot w-6 h-6 rounded-lg text-[10px] font-mono-tech font-semibold border border-transparent hover:border-sky-400/50 transition cursor-pointer flex items-center justify-center" title="Lección 03: Corte Transversal e Ingeniería">03</button>
+                    <button data-jump="0.79" class="lesson-dot w-6 h-6 rounded-lg text-[10px] font-mono-tech font-semibold border border-transparent hover:border-sky-400/50 transition cursor-pointer flex items-center justify-center" title="Lección 04: El Umbral: Del Pórtico a la Rotonda">04</button>
+                    <button data-jump="0.96" class="lesson-dot w-6 h-6 rounded-lg text-[10px] font-mono-tech font-semibold border border-transparent hover:border-sky-400/50 transition cursor-pointer flex items-center justify-center" title="Lección 05: El Cosmos Interior y la Luz">05</button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Cartela Didáctica Desplegable con Ilustración Vectorial SVG (Lección 05) -->
+        <aside id="hotspot-card" class="hidden fixed top-24 right-14 sm:right-20 z-30 w-[calc(100vw-4.5rem)] sm:w-[370px] max-h-[calc(100vh-11rem)] overflow-y-auto custom-scroll hud-panel rounded-2xl p-4 sm:p-5 shadow-2xl border-amber-300/40 transition-all duration-300">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <span id="hc-category" class="text-[10px] font-mono-tech uppercase tracking-widest px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30">CATEGORÍA</span>
+                    <h3 id="hc-title" class="text-base sm:text-lg font-semibold mt-1.5 leading-snug">Título del Elemento</h3>
+                </div>
+                <button id="hc-close" class="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-white/10 transition cursor-pointer text-sm opacity-75 hover:opacity-100 shrink-0" title="Cerrar cartela">✕</button>
+            </div>
+
+            <!-- Contenedor de Ilustración Técnica SVG -->
+            <div id="hc-diagram" class="mt-3 rounded-xl card-subbox p-2.5 flex items-center justify-center overflow-hidden">
+                <!-- SVG inyectado dinámicamente -->
+            </div>
+
+            <!-- Dos Métricas Clave -->
+            <div class="mt-3 grid grid-cols-2 gap-2">
+                <div class="card-subbox rounded-xl p-2.5">
+                    <div id="hc-m1-label" class="text-[9px] font-mono-tech uppercase opacity-65">MÉTRICA 1</div>
+                    <div id="hc-m1-val" class="text-xs font-mono-tech font-semibold text-amber-300 mt-0.5">Valor 1</div>
+                </div>
+                <div class="card-subbox rounded-xl p-2.5">
+                    <div id="hc-m2-label" class="text-[9px] font-mono-tech uppercase opacity-65">MÉTRICA 2</div>
+                    <div id="hc-m2-val" class="text-xs font-mono-tech font-semibold text-sky-300 mt-0.5">Valor 2</div>
+                </div>
+            </div>
+
+            <!-- Explicación Didáctica -->
+            <p id="hc-desc" class="mt-3 text-xs sm:text-[13px] leading-relaxed opacity-90">
+                Explicación arquitectónica e histórica.
+            </p>
+
+            <!-- Cuadro ¿Sabías que...? -->
+            <div class="mt-3 rounded-xl bg-amber-400/10 border border-amber-300/30 p-3">
+                <div class="text-[10px] font-mono-tech uppercase tracking-wider text-amber-300 font-semibold flex items-center gap-1.5">
+                    <span>✦</span>
+                    <span>¿Sabías que...?</span>
+                </div>
+                <p id="hc-trivia" class="text-[11px] sm:text-xs leading-relaxed opacity-90 mt-1">
+                    Curiosidad histórica.
+                </p>
+            </div>
+
+            <!-- Navegación entre cartelas -->
+            <div class="mt-3.5 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] font-mono-tech opacity-80">
+                <span id="hc-index">Ficha 1 de 6</span>
+                <div class="flex gap-1.5">
+                    <button id="hc-prev" class="px-2.5 py-1 rounded-lg hover:bg-white/10 border border-white/10 cursor-pointer transition">← Anterior</button>
+                    <button id="hc-next" class="px-2.5 py-1 rounded-lg hover:bg-white/10 border border-white/10 cursor-pointer transition">Siguiente →</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Panel Lateral Didáctico (Izquierda Inferior) y Barra de Acceso Rápido Interior -->
+        <footer class="fixed bottom-3.5 left-3.5 right-14 sm:right-20 z-30 flex flex-col items-start gap-2 pointer-events-none">
+            <!-- Indicador de Scroll inicial -->
+            <div id="scroll-prompt" class="hud-panel rounded-full px-4 py-1.5 text-[11px] font-mono-tech tracking-wider uppercase flex items-center gap-2 animate-scroll-hint shadow-md">
+                <span>Desliza hacia abajo para iniciar la visita guiada</span>
+                <span>↓</span>
+            </div>
+
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-end justify-between gap-2.5 w-full">
+                <!-- Panel Didáctico de la Lección Actual -->
+                <div class="hud-panel rounded-2xl p-3.5 sm:p-4 w-full lg:max-w-md pointer-events-auto shadow-xl">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="stage-badge" class="text-[10px] font-mono-tech uppercase tracking-widest px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/30">LECCIÓN 01 / 05</span>
+                        <span id="cam-coords" class="text-[10px] font-mono-tech opacity-75">PROY: ISOMÉTRICA</span>
+                    </div>
+                    <h2 id="stage-title" class="text-sm sm:text-base font-semibold mt-1.5 leading-snug">Proporción Áurea y Esfera Perfecta</h2>
+                    <p id="stage-subtitle" class="text-xs opacity-85 mt-1 leading-relaxed">
+                        El diseño del Panteón parte de una geometría pura: una esfera de 43,30 metros de diámetro cabe exactamente dentro de su rotonda cilíndrica y su cúpula semiesférica.
+                    </p>
+                    <div id="stage-keynote" class="mt-2.5 pt-2 border-t border-white/10 text-[11px] font-mono-tech text-sky-300 flex items-center justify-between">
+                        <span id="stage-metric">ESFERA INSCRITA: Ø 43,30 m × H 43,30 m</span>
+                    </div>
+                </div>
+
+                <!-- Barra de Acceso Rápido a los 6 Puntos de Interés (Visible en Lección 05) -->
+                <div id="interior-quickbar" class="hidden hud-panel rounded-2xl p-2.5 pointer-events-auto shadow-xl border-amber-300/35 w-full lg:w-auto">
+                    <div class="text-[9px] font-mono-tech uppercase tracking-widest opacity-70 px-1.5 mb-1.5">Puntos de Estudio en el Interior (360°)</div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] font-mono-tech">
+                        <button data-hs="0" class="hs-quick-btn px-2.5 py-1.5 rounded-xl border border-white/10 hover:border-amber-300/60 hover:bg-amber-400/15 text-left truncate cursor-pointer transition">1. Óculo Cenital</button>
+                        <button data-hs="1" class="hs-quick-btn px-2.5 py-1.5 rounded-xl border border-white/10 hover:border-amber-300/60 hover:bg-amber-400/15 text-left truncate cursor-pointer transition">2. Cúpula Hormigón</button>
+                        <button data-hs="2" class="hs-quick-btn px-2.5 py-1.5 rounded-xl border border-white/10 hover:border-amber-300/60 hover:bg-amber-400/15 text-left truncate cursor-pointer transition">3. 28 Casetones</button>
+                        <button data-hs="3" class="hs-quick-btn px-2.5 py-1.5 rounded-xl border border-white/10 hover:border-amber-300/60 hover:bg-amber-400/15 text-left truncate cursor-pointer transition">4. Ábside Imperial</button>
+                        <button data-hs="4" class="hs-quick-btn px-2.5 py-1.5 rounded-xl border border-white/10 hover:border-amber-300/60 hover:bg-amber-400/15 text-left truncate cursor-pointer transition">5. Orden Corintio</button>
+                        <button data-hs="5" class="hs-quick-btn px-2.5 py-1.5 rounded-xl border border-white/10 hover:border-amber-300/60 hover:bg-amber-400/15 text-left truncate cursor-pointer transition">6. Pavimento y Drenaje</button>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+    (function() {
+        'use strict';
+
+        function initPantheonMuseum() {
+            const canvas = document.getElementById('pantheonCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            // Referencias DOM principales
+            const viewportStage = document.getElementById('viewportStage');
+            const hotspotLayer = document.getElementById('hotspotLayer');
+            const lookBanner = document.getElementById('look-360-banner');
+            const btnCenterView = document.getElementById('btn-center-view');
+            const interiorQuickbar = document.getElementById('interior-quickbar');
+
+            // Barra vertical derecha
+            const vProgressTrack = document.getElementById('v-progress-track');
+            const vProgressBar = document.getElementById('v-progress-bar');
+            const uiScrollPct = document.getElementById('scroll-pct');
+            const lessonDots = document.querySelectorAll('.lesson-dot');
+
+            // Panel didáctico lateral
+            const uiCamCoords = document.getElementById('cam-coords');
+            const uiStageBadge = document.getElementById('stage-badge');
+            const uiStageTitle = document.getElementById('stage-title');
+            const uiStageSubtitle = document.getElementById('stage-subtitle');
+            const uiStageMetric = document.getElementById('stage-metric');
+            const uiScrollPrompt = document.getElementById('scroll-prompt');
+
+            // Cartela de Hotspot
+            const hotspotCard = document.getElementById('hotspot-card');
+            const hcCategory = document.getElementById('hc-category');
+            const hcTitle = document.getElementById('hc-title');
+            const hcDiagram = document.getElementById('hc-diagram');
+            const hcM1Label = document.getElementById('hc-m1-label');
+            const hcM1Val = document.getElementById('hc-m1-val');
+            const hcM2Label = document.getElementById('hc-m2-label');
+            const hcM2Val = document.getElementById('hc-m2-val');
+            const hcDesc = document.getElementById('hc-desc');
+            const hcTrivia = document.getElementById('hc-trivia');
+            const hcIndex = document.getElementById('hc-index');
+            const hcClose = document.getElementById('hc-close');
+            const hcPrev = document.getElementById('hc-prev');
+            const hcNext = document.getElementById('hc-next');
+            const quickBtns = document.querySelectorAll('.hs-quick-btn');
+
+            // Dimensiones seguras del viewport con ResizeObserver y respaldo mínimo
+            let width = Math.max(window.innerWidth || 0, 320);
+            let height = Math.max(window.innerHeight || 0, 320);
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            function resizeCanvas() {
+                const rect = canvas.getBoundingClientRect();
+                width = Math.max(rect.width || window.innerWidth || 0, 320);
+                height = Math.max(rect.height || window.innerHeight || 0, 320);
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            window.addEventListener('resize', resizeCanvas, { passive: true });
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(resizeCanvas);
+                ro.observe(canvas);
+            }
+            resizeCanvas();
+
+            // ============================================================================
+            // UTILIDADES MATEMÁTICAS
+            // ============================================================================
+            const lerp = (a, b, t) => a + (b - a) * t;
+            const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+            const smoothstep = (e0, e1, x) => {
+                const t = clamp((x - e0) / (e1 - e0), 0, 1);
+                return t * t * (3 - 2 * t);
+            };
+
+            // ============================================================================
+            // TEMAS VISUALES
+            // ============================================================================
+            const themes = [
+                {
+                    id: 'cyan',
+                    name: 'CAD Cian',
+                    primary: '#38bdf8',
+                    secondary: 'rgba(56, 189, 248, 0.36)',
+                    faint: 'rgba(56, 189, 248, 0.14)',
+                    highlight: '#e0f2fe'
+                },
+                {
+                    id: 'blueprint',
+                    name: 'Plano Azul',
+                    primary: '#ffffff',
+                    secondary: 'rgba(255, 255, 255, 0.45)',
+                    faint: 'rgba(255, 255, 255, 0.18)',
+                    highlight: '#fef08a'
+                },
+                {
+                    id: 'paper',
+                    name: 'Lámina Papel',
+                    primary: '#1e293b',
+                    secondary: 'rgba(30, 41, 59, 0.38)',
+                    faint: 'rgba(30, 41, 59, 0.15)',
+                    highlight: '#0284c7'
+                }
+            ];
+            let currentThemeIdx = 0;
+
+            // ============================================================================
+            // CONSTANTES PROPORCIONALES REALES DEL PANTEÓN DE ROMA (EN METROS)
+            // ============================================================================
+            const R_ROTUNDA = 21.65;      // Radio interior (43.3m diámetro)
+            const R_WALL_OUT = 26.8;      // Radio exterior del tambor
+            const H_DRUM = 21.65;         // Altura del cilindro hasta arranque de cúpula
+            const R_OCULUS = 4.46;        // Radio del óculo superior (8.92m diámetro)
+            const Y_OCULUS = H_DRUM + Math.cos(Math.asin(R_OCULUS / R_ROTUNDA)) * R_ROTUNDA;
+
+            // Piezas estructurales 3D
+            const parts = {
+                floor: { lines: [], faces: [], offset: [0, 0, 0] },
+                rotundaLeft: { lines: [], faces: [], offset: [0, 0, 0] },
+                rotundaRight: { lines: [], faces: [], offset: [0, 0, 0] },
+                rotundaCore: { lines: [], faces: [], offset: [0, 0, 0] },
+                inscribedSphere: { lines: [], faces: [], offset: [0, 0, 0] },
+                domeOuter: { lines: [], faces: [], offset: [0, 0, 0] },
+                coffers: { lines: [], faces: [], offset: [0, 0, 0] },
+                oculusRing: { lines: [], faces: [], offset: [0, 0, 0] },
+                intermediateBlock: { lines: [], faces: [], offset: [0, 0, 0] },
+                porticoColumns: { lines: [], faces: [], offset: [0, 0, 0] },
+                porticoPediment: { lines: [], faces: [], offset: [0, 0, 0] }
+            };
+
+            // ============================================================================
+            // 6 PUNTOS DE INTERÉS DIDÁCTICOS CON ESQUEMAS VECTORIALES SVG A MEDIDA
+            // ============================================================================
+            const interiorHotspots = [
+                {
+                    id: 'oculus',
+                    category: 'INGENIERÍA SOLAR',
+                    title: 'El Óculo Cenital',
+                    m1Label: 'DIÁMETRO LIBRE',
+                    m1Val: '8,92 metros',
+                    m2Label: 'FUNCIÓN ESTRUCTURAL',
+                    m2Val: 'Anillo Compresión',
+                    desc: 'Abertura circular sin cristal en la cúspide de la cúpula. Lejos de debilitar la bóveda, su anillo de ladrillo revestido en bronce actúa como una clave de compresión que equilibra los empujes radiales.',
+                    trivia: 'El 21 de abril, aniversario de la fundación de Roma, el rayo solar del mediodía incide exactamente sobre la rejilla de bronce situada encima de la puerta de entrada.',
+                    pos: [0, Y_OCULUS - 0.5, 0],
+                    svg: `
+                        <svg viewBox="0 0 280 118" class="w-full h-28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="sunBeamSvg" x1="140" y1="22" x2="195" y2="105" gradientUnits="userSpaceOnUse">
+                                    <stop offset="0%" stop-color="#fde68a" stop-opacity="0.55"/>
+                                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.06"/>
+                                </linearGradient>
+                            </defs>
+                            <!-- Arco de la cúpula -->
+                            <path d="M 30 105 A 110 85 0 0 1 118 22" stroke="#38bdf8" stroke-width="2.5"/>
+                            <path d="M 162 22 A 110 85 0 0 1 250 105" stroke="#38bdf8" stroke-width="2.5"/>
+                            <!-- Anillo de bronce del óculo -->
+                            <rect x="115" y="18" width="7" height="7" rx="1" fill="#f59e0b"/>
+                            <rect x="158" y="18" width="7" height="7" rx="1" fill="#f59e0b"/>
+                            <!-- Flechas de compresión -->
+                            <path d="M 96 24 L 112 22" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arr)"/>
+                            <path d="M 184 24 L 168 22" stroke="#fbbf24" stroke-width="1.5"/>
+                            <!-- Haz solar -->
+                            <polygon points="122,22 158,22 222,105 168,105" fill="url(#sunBeamSvg)"/>
+                            <line x1="122" y1="22" x2="168" y2="105" stroke="#fde68a" stroke-dasharray="3 3" stroke-width="1"/>
+                            <line x1="158" y1="22" x2="222" y2="105" stroke="#fde68a" stroke-dasharray="3 3" stroke-width="1"/>
+                            <!-- Suelo -->
+                            <line x1="20" y1="105" x2="260" y2="105" stroke="#94a3b8" stroke-width="1.2"/>
+                            <ellipse cx="195" cy="105" rx="27" ry="3.5" fill="#fde68a" fill-opacity="0.7"/>
+                            <!-- Cota 8.92m -->
+                            <line x1="118" y1="11" x2="162" y2="11" stroke="#38bdf8" stroke-width="1"/>
+                            <text x="140" y="8" fill="#e0f2fe" font-size="8.5" font-family="JetBrains Mono, monospace" text-anchor="middle">Ø 8,92 m</text>
+                            <text x="58" y="65" fill="#7dd3fc" font-size="7.5" font-family="JetBrains Mono, monospace">COMPRESIÓN</text>
+                            <text x="206" y="75" fill="#fde68a" font-size="7.5" font-family="JetBrains Mono, monospace">HAZ SOLAR</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'dome',
+                    category: 'CIENCIA DE MATERIALES',
+                    title: 'Cúpula de Hormigón Romano',
+                    m1Label: 'LUZ LIBRE',
+                    m1Val: '43,30 metros',
+                    m2Label: 'ÁRIDO SUPERIOR',
+                    m2Val: 'Piedra Pómez',
+                    desc: 'Construida mediante capas horizontales de opus caementicium sin armadura metálica. Los arquitectos dosificaron la densidad de los áridos: travertino pesado en los cimientos y piedra pómez volcánica ultraligera en lo alto.',
+                    trivia: 'Tras casi 1.900 años, sigue siendo la cúpula de hormigón en masa sin armar de mayor diámetro del mundo, superando incluso a la de San Pedro del Vaticano.',
+                    pos: [0, H_DRUM + 14.5, -13.5],
+                    svg: `
+                        <svg viewBox="0 0 280 118" class="w-full h-28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Estratos de densidad del hormigón -->
+                            <path d="M 42 104 L 42 74 L 74 74 L 74 104 Z" fill="#64748b" fill-opacity="0.45" stroke="#94a3b8"/>
+                            <path d="M 42 74 Q 44 48 68 36 L 86 48 Q 74 60 74 74 Z" fill="#0284c7" fill-opacity="0.35" stroke="#38bdf8"/>
+                            <path d="M 68 36 Q 92 20 124 18 L 126 30 Q 100 33 86 48 Z" fill="#f59e0b" fill-opacity="0.38" stroke="#fbbf24"/>
+                            <!-- Líneas guía y etiquetas de estratigrafía -->
+                            <line x1="126" y1="23" x2="152" y2="23" stroke="#fbbf24" stroke-width="1"/>
+                            <text x="156" y="25" fill="#fde68a" font-size="8" font-family="JetBrains Mono, monospace">1. Piedra Pómez (Ligera)</text>
+                            <line x1="82" y1="54" x2="152" y2="54" stroke="#38bdf8" stroke-width="1"/>
+                            <text x="156" y="56" fill="#bae6fd" font-size="8" font-family="JetBrains Mono, monospace">2. Toba Volcánica y Ladrillo</text>
+                            <line x1="74" y1="88" x2="152" y2="88" stroke="#94a3b8" stroke-width="1"/>
+                            <text x="156" y="90" fill="#e2e8f0" font-size="8" font-family="JetBrains Mono, monospace">3. Travertino (Base 6,15m)</text>
+                            <text x="58" y="114" fill="#7dd3fc" font-size="7.5" font-family="JetBrains Mono, monospace" text-anchor="middle">ESTRATIGRAFÍA</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'coffers',
+                    category: 'GEOMETRÍA Y ALIGERAMIENTO',
+                    title: 'Las 5 Filas de 28 Casetones',
+                    m1Label: 'TOTAL CASETONES',
+                    m1Val: '140 (5 × 28)',
+                    m2Label: 'REDUCCIÓN DE PESO',
+                    m2Val: '~35% Masa Bóveda',
+                    desc: 'Cinco anillos concéntricos de 28 casetones hundidos en cuatro escalones cada uno. Además de aligerar el espesor de la cúpula, sus planos inclinados corrigen la distorsión óptica para verse simétricos desde el suelo.',
+                    trivia: 'En la antigüedad clásica, el 28 era considerado un "número perfecto" (la suma de sus divisores 1+2+4+7+14 es igual a 28), símbolo de armonía matemática.',
+                    pos: [-13.2, H_DRUM + 10.2, -9.8],
+                    svg: `
+                        <svg viewBox="0 0 280 118" class="w-full h-28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Casetón axonométrico escalonado -->
+                            <polygon points="34,16 146,16 134,102 46,102" fill="#1e293b" fill-opacity="0.6" stroke="#38bdf8" stroke-width="1.5"/>
+                            <polygon points="46,26 134,26 124,92 56,92" fill="#0284c7" fill-opacity="0.25" stroke="#7dd3fc" stroke-width="1.2"/>
+                            <polygon points="58,36 122,36 114,82 66,82" fill="#0369a1" fill-opacity="0.35" stroke="#bae6fd" stroke-width="1"/>
+                            <polygon points="70,46 110,46 104,72 76,72" fill="#f59e0b" fill-opacity="0.3" stroke="#fde68a" stroke-width="1"/>
+                            <!-- Aristas diagonales -->
+                            <line x1="34" y1="16" x2="70" y2="46" stroke="#38bdf8" stroke-width="0.9"/>
+                            <line x1="146" y1="16" x2="110" y2="46" stroke="#38bdf8" stroke-width="0.9"/>
+                            <line x1="46" y1="102" x2="76" y2="72" stroke="#38bdf8" stroke-width="0.9"/>
+                            <line x1="134" y1="102" x2="104" y2="72" stroke="#38bdf8" stroke-width="0.9"/>
+                            <!-- Leyenda didáctica -->
+                            <text x="162" y="34" fill="#e0f2fe" font-size="8.5" font-family="JetBrains Mono, monospace">4 Escalones</text>
+                            <text x="162" y="47" fill="#7dd3fc" font-size="7.5" font-family="JetBrains Mono, monospace">Perspectiva forzada</text>
+                            <text x="162" y="70" fill="#fde68a" font-size="8.5" font-family="JetBrains Mono, monospace">28 × 5 = 140</text>
+                            <text x="162" y="83" fill="#94a3b8" font-size="7.5" font-family="JetBrains Mono, monospace">Aligeramiento estructural</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'apse',
+                    category: 'ASTRONOMÍA Y RITUAL',
+                    title: 'El Ábside Imperial',
+                    m1Label: 'ORIENTACIÓN',
+                    m1Val: 'Eje Norte · 0°',
+                    m2Label: 'EVENTO SOLAR',
+                    m2Val: 'Equinoccios',
+                    desc: 'Situado exactamente frente al acceso sur del pórtico, este gran hemiciclo presidía el espacio sagrado. Su semicúpula está flanqueada por dos imponentes columnas corintias de mármol pavonazzetto.',
+                    trivia: 'Durante los equinoccios de primavera y otoño, el sol ilumina el arco sobre la puerta de entrada, creando un halo luminoso que recibe al emperador al cruzar el umbral.',
+                    pos: [0, 8.8, -R_ROTUNDA + 0.8],
+                    svg: `
+                        <svg viewBox="0 0 280 118" class="w-full h-28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Planta esquemática de la rotonda y eje Norte-Sur -->
+                            <circle cx="92" cy="60" r="44" stroke="#38bdf8" stroke-width="1.5" fill="#0f172a" fill-opacity="0.5"/>
+                            <!-- Ábside Norte -->
+                            <path d="M 80 17 A 12 12 0 0 1 104 17" stroke="#fbbf24" stroke-width="2.5"/>
+                            <!-- Pórtico Sur -->
+                            <rect x="81" y="103" width="22" height="10" stroke="#38bdf8" stroke-width="1.2"/>
+                            <!-- Eje solar -->
+                            <line x1="92" y1="12" x2="92" y2="112" stroke="#fde68a" stroke-dasharray="3 3" stroke-width="1.3"/>
+                            <circle cx="92" cy="17" r="3" fill="#fbbf24"/>
+                            <text x="92" y="9" fill="#fde68a" font-size="7.5" font-family="JetBrains Mono, monospace" text-anchor="middle">N · ÁBSIDE</text>
+                            <text x="155" y="42" fill="#e0f2fe" font-size="8.5" font-family="JetBrains Mono, monospace">Eje Ceremonial</text>
+                            <text x="155" y="56" fill="#7dd3fc" font-size="7.5" font-family="JetBrains Mono, monospace">Alineación Norte-Sur</text>
+                            <text x="155" y="76" fill="#fde68a" font-size="8" font-family="JetBrains Mono, monospace">Luz Equinoccial</text>
+                            <text x="155" y="89" fill="#94a3b8" font-size="7.5" font-family="JetBrains Mono, monospace">Entrada bañada en luz</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'exedrae',
+                    category: 'SISTEMA DE CARGAS',
+                    title: 'Exedras y Orden Corintio',
+                    m1Label: 'MACHONES MURO',
+                    m1Val: '8 Pilares · 6,15 m',
+                    m2Label: 'MÁRMOLES',
+                    m2Val: 'Giallo & Pavonazzetto',
+                    desc: 'El muro cilíndrico no es macizo: está excavado por siete grandes exedras alternas (semicirculares y rectangulares) separadas por ocho pilares maestros que concentran el peso de la cúpula mediante arcos de descarga ocultos.',
+                    trivia: 'Las columnas corintias que enmarcan las exedras son monolitos de una sola pieza traídos desde canteras imperiales de Túnez (giallo antico) y Turquía (pavonazzetto).',
+                    pos: [16.2, 6.4, -12.8],
+                    svg: `
+                        <svg viewBox="0 0 280 118" class="w-full h-28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Arco de descarga oculto en el muro -->
+                            <path d="M 36 52 A 48 38 0 0 1 132 52" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 2"/>
+                            <!-- Entablamento -->
+                            <rect x="30" y="52" width="108" height="8" fill="#7f1d1d" fill-opacity="0.7" stroke="#f87171" stroke-width="1"/>
+                            <!-- Pilares laterales -->
+                            <rect x="32" y="60" width="14" height="46" fill="#475569" fill-opacity="0.6" stroke="#94a3b8"/>
+                            <rect x="122" y="60" width="14" height="46" fill="#475569" fill-opacity="0.6" stroke="#94a3b8"/>
+                            <!-- Dos columnas corintias centrales -->
+                            <rect x="64" y="60" width="8" height="46" fill="#eab308" fill-opacity="0.55" stroke="#fde047"/>
+                            <rect x="96" y="60" width="8" height="46" fill="#eab308" fill-opacity="0.55" stroke="#fde047"/>
+                            <line x1="22" y1="106" x2="146" y2="106" stroke="#cbd5e1" stroke-width="1.5"/>
+                            <!-- Etiquetas -->
+                            <text x="154" y="34" fill="#fde68a" font-size="8" font-family="JetBrains Mono, monospace">Arco de Descarga</text>
+                            <text x="154" y="58" fill="#fca5a5" font-size="8" font-family="JetBrains Mono, monospace">Friso de Pórfido</text>
+                            <text x="154" y="84" fill="#fef08a" font-size="8" font-family="JetBrains Mono, monospace">Columnas Monolíticas</text>
+                            <text x="154" y="96" fill="#94a3b8" font-size="7.5" font-family="JetBrains Mono, monospace">Orden Corintio</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'floor',
+                    category: 'HIDRÁULICA Y GEOMETRÍA',
+                    title: 'Pavimento de Mármol y Drenaje',
+                    m1Label: 'CURVATURA SUELO',
+                    m1Val: 'Convexa (+30 cm)',
+                    m2Label: 'DESAGÜES',
+                    m2Val: '22 Orificios Pluviales',
+                    desc: 'Tapiz geométrico de cuadrados y círculos en granito gris, pórfido rojo egipcio y giallo antico. Su superficie presenta una leve elevación convexa hacia el centro para dirigir el agua de lluvia hacia los canales perimetrales.',
+                    trivia: 'A pesar de tener un agujero de casi 9 metros abierto al cielo, el interior nunca se inunda gracias a su sistema de drenaje romano original que sigue funcionando hoy.',
+                    pos: [5.5, 0.4, -6.5],
+                    svg: `
+                        <svg viewBox="0 0 280 118" class="w-full h-28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Módulos Opus Sectile -->
+                            <rect x="28" y="18" width="42" height="42" fill="#475569" fill-opacity="0.45" stroke="#94a3b8"/>
+                            <circle cx="49" cy="39" r="14" fill="#991b1b" fill-opacity="0.75" stroke="#fca5a5"/>
+                            <rect x="70" y="18" width="42" height="42" fill="#d6d3d1" fill-opacity="0.25" stroke="#e7e5e4"/>
+                            <rect x="81" y="29" width="20" height="20" fill="#ca8a04" fill-opacity="0.7" stroke="#fde047"/>
+                            <!-- Perfil convexo de drenaje inferior -->
+                            <path d="M 24 94 Q 70 84 116 94" stroke="#38bdf8" stroke-width="2"/>
+                            <circle cx="32" cy="96" r="2.2" fill="#38bdf8"/>
+                            <circle cx="108" cy="96" r="2.2" fill="#38bdf8"/>
+                            <path d="M 55 88 L 36 93" stroke="#7dd3fc" stroke-width="1"/>
+                            <path d="M 85 88 L 104 93" stroke="#7dd3fc" stroke-width="1"/>
+                            <!-- Etiquetas -->
+                            <text x="130" y="34" fill="#e0f2fe" font-size="8.5" font-family="JetBrains Mono, monospace">Opus Sectile Imperial</text>
+                            <text x="130" y="47" fill="#fca5a5" font-size="7.5" font-family="JetBrains Mono, monospace">Pórfido Rojo y Granito</text>
+                            <text x="130" y="84" fill="#7dd3fc" font-size="8" font-family="JetBrains Mono, monospace">Perfil Convexo (+30 cm)</text>
+                            <text x="130" y="97" fill="#94a3b8" font-size="7.5" font-family="JetBrains Mono, monospace">22 Desagües de Lluvia</text>
+                        </svg>
+                    `
+                }
+            ];
+
+            // Partículas de polvo iluminadas en el haz solar
+            const dustParticles = [];
+            for (let i = 0; i < 95; i++) {
+                dustParticles.push({
+                    t: Math.random(),
+                    angle: Math.random() * Math.PI * 2,
+                    radiusFrac: Math.sqrt(Math.random()),
+                    speed: 0.022 + Math.random() * 0.042,
+                    wobblePhase: Math.random() * Math.PI * 2,
+                    size: 1.1 + Math.random() * 2.1
+                });
+            }
+
+            function addLine(part, x1, y1, z1, x2, y2, z2, weight = 'main') {
+                part.lines.push({ p1: [x1, y1, z1], p2: [x2, y2, z2], weight });
+            }
+
+            function addFace(part, pts, material, normal) {
+                let cx = 0, cy = 0, cz = 0;
+                for (let i = 0; i < pts.length; i++) {
+                    cx += pts[i][0];
+                    cy += pts[i][1];
+                    cz += pts[i][2];
+                }
+                const inv = 1 / pts.length;
+                part.faces.push({
+                    pts,
+                    center: [cx * inv, cy * inv, cz * inv],
+                    material,
+                    normal: normal || [0, 1, 0]
+                });
+            }
+
+            function addCircle(part, cx, cy, cz, radius, segments, weight = 'main') {
+                for (let i = 0; i < segments; i++) {
+                    const a1 = (i / segments) * Math.PI * 2;
+                    const a2 = ((i + 1) / segments) * Math.PI * 2;
+                    addLine(
+                        part,
+                        cx + Math.cos(a1) * radius, cy, cz + Math.sin(a1) * radius,
+                        cx + Math.cos(a2) * radius, cy, cz + Math.sin(a2) * radius,
+                        weight
+                    );
+                }
+            }
+
+            function addCylinder(part, cx, yBase, cz, rBottom, rTop, heightCyl, radialSegs, verticalLines, weight = 'main') {
+                addCircle(part, cx, yBase, cz, rBottom, radialSegs, weight);
+                addCircle(part, cx, yBase + heightCyl, cz, rTop, radialSegs, weight);
+                for (let i = 0; i < verticalLines; i++) {
+                    const a = (i / verticalLines) * Math.PI * 2;
+                    addLine(
+                        part,
+                        cx + Math.cos(a) * rBottom, yBase, cz + Math.sin(a) * rBottom,
+                        cx + Math.cos(a) * rTop, yBase + heightCyl, cz + Math.sin(a) * rTop,
+                        'sub'
+                    );
+                }
+            }
+
+            function domePoint(r, phi, theta) {
+                return [
+                    r * Math.sin(phi) * Math.cos(theta),
+                    H_DRUM + r * Math.cos(phi),
+                    r * Math.sin(phi) * Math.sin(theta)
+                ];
+            }
+
+            // ============================================================================
+            // CONSTRUCCIÓN PARAMÉTRICA DEL PANTEÓN DE ROMA
+            // ============================================================================
+            function buildPantheonGeometry() {
+                // 0. ESFERA INSCRITA DE REFERENCIA (43,3m diámetro, visible en Lección 03)
+                const sphereSegs = 32;
+                for (let r = 1; r < 6; r++) {
+                    const phi = (r / 6) * Math.PI;
+                    const rad = R_ROTUNDA * Math.sin(phi);
+                    const sy = H_DRUM + R_ROTUNDA * Math.cos(phi);
+                    addCircle(parts.inscribedSphere, 0, sy, 0, rad, sphereSegs, r === 3 ? 'sub' : 'faint');
+                }
+                for (let m = 0; m < 8; m++) {
+                    const theta = (m / 8) * Math.PI;
+                    for (let s = 0; s < sphereSegs; s++) {
+                        const a1 = (s / sphereSegs) * Math.PI * 2;
+                        const a2 = ((s + 1) / sphereSegs) * Math.PI * 2;
+                        addLine(
+                            parts.inscribedSphere,
+                            Math.cos(theta) * Math.sin(a1) * R_ROTUNDA, H_DRUM + Math.cos(a1) * R_ROTUNDA, Math.sin(theta) * Math.sin(a1) * R_ROTUNDA,
+                            Math.cos(theta) * Math.sin(a2) * R_ROTUNDA, H_DRUM + Math.cos(a2) * R_ROTUNDA, Math.sin(theta) * Math.sin(a2) * R_ROTUNDA,
+                            'faint'
+                        );
+                    }
+                }
+
+                // 1. PAVIMENTO OPUS SECTILE + BRÚJULA SOLAR EN LA PLAZA
+                addCircle(parts.floor, 0, 0, 0, R_ROTUNDA, 48, 'main');
+                addCircle(parts.floor, 0, 0, 0, R_WALL_OUT + 1.5, 48, 'sub');
+
+                const plazaZ = 51.0;
+                addCircle(parts.floor, 0, 0, plazaZ, 5.2, 32, 'sub');
+                addCircle(parts.floor, 0, 0, plazaZ, 3.6, 24, 'faint');
+                for (let c = 0; c < 8; c++) {
+                    const ca = (c / 8) * Math.PI * 2;
+                    const len = (c % 2 === 0) ? 5.8 : 4.1;
+                    addLine(parts.floor, 0, 0, plazaZ, Math.cos(ca) * len, 0, plazaZ + Math.sin(ca) * len, c % 2 === 0 ? 'main' : 'faint');
+                }
+
+                const floorRingPts = [];
+                for (let i = 0; i < 36; i++) {
+                    const a = (i / 36) * Math.PI * 2;
+                    floorRingPts.push([Math.cos(a) * R_ROTUNDA, -0.02, Math.sin(a) * R_ROTUNDA]);
+                }
+                addFace(parts.floor, floorRingPts, 'marbleBase', [0, 1, 0]);
+
+                const gridStep = 4.33;
+                for (let gx = -17.32; gx <= 17.32; gx += gridStep) {
+                    for (let gz = -17.32; gz <= 17.32; gz += gridStep) {
+                        if (Math.hypot(gx, gz) < R_ROTUNDA - 2.3) {
+                            const s = 1.65;
+                            addLine(parts.floor, gx - s, 0, gz - s, gx + s, 0, gz - s, 'faint');
+                            addLine(parts.floor, gx + s, 0, gz - s, gx + s, 0, gz + s, 'faint');
+                            addLine(parts.floor, gx + s, 0, gz + s, gx - s, 0, gz + s, 'faint');
+                            addLine(parts.floor, gx - s, 0, gz + s, gx - s, 0, gz - s, 'faint');
+
+                            const idx = Math.round((gx + gz) / gridStep);
+                            const isEven = Math.abs(idx) % 2 === 0;
+                            addFace(parts.floor, [
+                                [gx - s, 0, gz - s],
+                                [gx + s, 0, gz - s],
+                                [gx + s, 0, gz + s],
+                                [gx - s, 0, gz + s]
+                            ], isEven ? 'graniteTile' : 'travertineTile', [0, 1, 0]);
+
+                            if (isEven) {
+                                addCircle(parts.floor, gx, 0, gz, s * 0.72, 12, 'sub');
+                                const discPts = [];
+                                const rDisc = s * 0.72;
+                                for (let k = 0; k < 12; k++) {
+                                    const ak = (k / 12) * Math.PI * 2;
+                                    discPts.push([gx + Math.cos(ak) * rDisc, 0.01, gz + Math.sin(ak) * rDisc]);
+                                }
+                                addFace(parts.floor, discPts, ((Math.round(gx) + Math.round(gz)) % 2 === 0) ? 'porphyry' : 'giallo', [0, 1, 0]);
+                            }
+                        }
+                    }
+                }
+
+                // 2. ROTONDA CILÍNDRICA (Tambor, Exedras, Arcos de descarga y Ábside Norte)
+                const segsRotunda = 36;
+                const cornicesY = [0, 1.2, 9.5, 11.2, 19.8, H_DRUM, H_DRUM + 3.2];
+
+                for (let i = 0; i < segsRotunda; i++) {
+                    const a1 = (i / segsRotunda) * Math.PI * 2;
+                    const a2 = ((i + 1) / segsRotunda) * Math.PI * 2;
+                    const midA = (a1 + a2) * 0.5;
+                    const cos1 = Math.cos(a1), sin1 = Math.sin(a1);
+                    const cos2 = Math.cos(a2), sin2 = Math.sin(a2);
+                    const inNormal = [-Math.cos(midA), 0, -Math.sin(midA)];
+
+                    let targetPart = parts.rotundaCore;
+                    if (sin1 > 0.15 || sin2 > 0.15) {
+                        targetPart = (Math.cos(midA) < 0) ? parts.rotundaLeft : parts.rotundaRight;
+                    }
+
+                    const isDoorway = (Math.abs(midA - Math.PI / 2) < 0.22);
+                    const isMainApse = (Math.abs(midA - (3 * Math.PI) / 2) < 0.24);
+                    const isNiche = (!isDoorway && !isMainApse && i % 4 === 1);
+
+                    cornicesY.forEach((cy, cIdx) => {
+                        const w = (cIdx === 0 || cIdx === 3 || cIdx === 5 || cIdx === 6) ? 'main' : 'sub';
+                        if (!(isDoorway && cy < 11.2 && cy > 0)) {
+                            addLine(targetPart, cos1 * R_WALL_OUT, cy, sin1 * R_WALL_OUT, cos2 * R_WALL_OUT, cy, sin2 * R_WALL_OUT, w);
+                            if (cy <= H_DRUM) {
+                                addLine(targetPart, cos1 * R_ROTUNDA, cy, sin1 * R_ROTUNDA, cos2 * R_ROTUNDA, cy, sin2 * R_ROTUNDA, w);
+                            }
+                        }
+                    });
+
+                    // Arcos de descarga exteriores sobre los nichos
+                    if (i % 4 === 1) {
+                        addLine(targetPart, cos1 * R_WALL_OUT, 11.2, sin1 * R_WALL_OUT, Math.cos(midA) * R_WALL_OUT, 17.5, Math.sin(midA) * R_WALL_OUT, 'sub');
+                        addLine(targetPart, Math.cos(midA) * R_WALL_OUT, 17.5, Math.sin(midA) * R_WALL_OUT, cos2 * R_WALL_OUT, 11.2, sin2 * R_WALL_OUT, 'sub');
+                    }
+
+                    if (!isDoorway) {
+                        addFace(targetPart, [
+                            [cos1 * R_ROTUNDA, 0, sin1 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 0, sin2 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 1.2, sin2 * R_ROTUNDA],
+                            [cos1 * R_ROTUNDA, 1.2, sin1 * R_ROTUNDA]
+                        ], 'porphyry', inNormal);
+
+                        const lowerMat = isMainApse ? 'apseGold' : (isNiche ? 'nicheShadow' : 'wallMarble');
+                        addFace(targetPart, [
+                            [cos1 * R_ROTUNDA, 1.2, sin1 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 1.2, sin2 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 9.5, sin2 * R_ROTUNDA],
+                            [cos1 * R_ROTUNDA, 9.5, sin1 * R_ROTUNDA]
+                        ], lowerMat, inNormal);
+
+                        if (isNiche || isMainApse) {
+                            addCylinder(targetPart, cos1 * (R_ROTUNDA - 0.55), 1.2, sin1 * (R_ROTUNDA - 0.55), 0.42, 0.36, 8.3, 8, 4, 'sub');
+                        }
+
+                        addFace(targetPart, [
+                            [cos1 * R_ROTUNDA, 9.5, sin1 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 9.5, sin2 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 11.2, sin2 * R_ROTUNDA],
+                            [cos1 * R_ROTUNDA, 11.2, sin1 * R_ROTUNDA]
+                        ], 'porphyry', inNormal);
+
+                        addFace(targetPart, [
+                            [cos1 * R_ROTUNDA, 11.2, sin1 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 11.2, sin2 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 19.8, sin2 * R_ROTUNDA],
+                            [cos1 * R_ROTUNDA, 19.8, sin1 * R_ROTUNDA]
+                        ], (i % 2 === 0) ? 'pavonazzetto' : 'gialloWall', inNormal);
+
+                        addFace(targetPart, [
+                            [cos1 * R_ROTUNDA, 19.8, sin1 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 19.8, sin2 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, H_DRUM, sin2 * R_ROTUNDA],
+                            [cos1 * R_ROTUNDA, H_DRUM, sin1 * R_ROTUNDA]
+                        ], 'travertineLight', inNormal);
+
+                        addLine(targetPart, cos1 * R_WALL_OUT, 0, sin1 * R_WALL_OUT, cos1 * R_WALL_OUT, H_DRUM + 3.2, sin1 * R_WALL_OUT, 'sub');
+                        addLine(targetPart, cos1 * R_ROTUNDA, 0, sin1 * R_ROTUNDA, cos1 * R_ROTUNDA, H_DRUM, sin1 * R_ROTUNDA, 'faint');
+                    } else {
+                        addFace(targetPart, [
+                            [cos1 * R_ROTUNDA, 11.2, sin1 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, 11.2, sin2 * R_ROTUNDA],
+                            [cos2 * R_ROTUNDA, H_DRUM, sin2 * R_ROTUNDA],
+                            [cos1 * R_ROTUNDA, H_DRUM, sin1 * R_ROTUNDA]
+                        ], 'pavonazzetto', inNormal);
+                        addLine(targetPart, cos1 * R_ROTUNDA, 11.2, sin1 * R_ROTUNDA, cos1 * R_ROTUNDA, H_DRUM, sin1 * R_ROTUNDA, 'main');
+                        addLine(targetPart, cos1 * R_WALL_OUT, 11.2, sin1 * R_WALL_OUT, cos1 * R_WALL_OUT, H_DRUM + 3.2, sin1 * R_WALL_OUT, 'main');
+                    }
+                }
+
+                // 3. CÚPULA EXTERIOR CON ANILLOS DE COMPRESIÓN
+                const oculusPhi = Math.asin(R_OCULUS / R_ROTUNDA);
+                const domeRings = 8;
+                const domeMeridians = 28;
+
+                for (let r = 0; r <= domeRings; r++) {
+                    const t = r / domeRings;
+                    const phi = lerp(Math.PI * 0.5, oculusPhi, t);
+                    const rad = R_WALL_OUT * Math.sin(phi) + (r < 4 ? (4 - r) * 0.35 : 0);
+                    const y = H_DRUM + R_ROTUNDA * Math.cos(phi) + 1.2;
+                    if (rad >= R_OCULUS) {
+                        addCircle(parts.domeOuter, 0, y, 0, rad, domeMeridians, r === 0 || r === domeRings ? 'main' : 'sub');
+                    }
+                }
+
+                for (let m = 0; m < domeMeridians; m++) {
+                    const theta = (m / domeMeridians) * Math.PI * 2;
+                    for (let r = 0; r < domeRings; r++) {
+                        const phi1 = lerp(Math.PI * 0.5, oculusPhi, r / domeRings);
+                        const phi2 = lerp(Math.PI * 0.5, oculusPhi, (r + 1) / domeRings);
+                        const rad1 = R_WALL_OUT * Math.sin(phi1) + (r < 4 ? (4 - r) * 0.35 : 0);
+                        const rad2 = R_WALL_OUT * Math.sin(phi2) + (r + 1 < 4 ? (4 - (r + 1)) * 0.35 : 0);
+                        const y1 = H_DRUM + R_ROTUNDA * Math.cos(phi1) + 1.2;
+                        const y2 = H_DRUM + R_ROTUNDA * Math.cos(phi2) + 1.2;
+                        if (rad2 >= R_OCULUS * 0.95) {
+                            addLine(parts.domeOuter, Math.cos(theta) * rad1, y1, Math.sin(theta) * rad1, Math.cos(theta) * rad2, y2, Math.sin(theta) * rad2, 'faint');
+                        }
+                    }
+                }
+
+                // 4. ANILLO DE BRONCE DEL ÓCULO Y CIELO ABIERTO
+                const numCofferCols = 28;
+                addCircle(parts.oculusRing, 0, Y_OCULUS, 0, R_OCULUS, numCofferCols, 'main');
+                addCircle(parts.oculusRing, 0, Y_OCULUS + 0.95, 0, R_OCULUS, numCofferCols, 'main');
+                addCircle(parts.oculusRing, 0, Y_OCULUS + 0.45, 0, R_OCULUS + 0.55, numCofferCols, 'sub');
+
+                const skyRingPts = [];
+                for (let col = 0; col < numCofferCols; col++) {
+                    const theta = (col / numCofferCols) * Math.PI * 2;
+                    skyRingPts.push([Math.cos(theta) * R_OCULUS, Y_OCULUS + 0.5, Math.sin(theta) * R_OCULUS]);
+                }
+                addFace(parts.oculusRing, skyRingPts, 'oculusSky', [0, -1, 0]);
+
+                // 5. CASETONES INTERIORES (5 FILAS × 28 CASETONES ESCALONADOS)
+                const numCofferRows = 5;
+                const phiStartCoffers = Math.PI * 0.47;
+                const phiEndCoffers = oculusPhi + 0.16;
+
+                for (let col = 0; col < numCofferCols; col++) {
+                    const theta1 = (col / numCofferCols) * Math.PI * 2;
+                    const theta2 = ((col + 1) / numCofferCols) * Math.PI * 2;
+                    const pTop1 = domePoint(R_ROTUNDA, oculusPhi, theta1);
+                    const pTop2 = domePoint(R_ROTUNDA, oculusPhi, theta2);
+                    const pBot1 = domePoint(R_ROTUNDA, phiEndCoffers, theta1);
+                    const pBot2 = domePoint(R_ROTUNDA, phiEndCoffers, theta2);
+                    const midTheta = (theta1 + theta2) * 0.5;
+                    const midPhi = (oculusPhi + phiEndCoffers) * 0.5;
+                    const nrm = [-Math.sin(midPhi) * Math.cos(midTheta), -Math.cos(midPhi), -Math.sin(midPhi) * Math.sin(midTheta)];
+                    addFace(parts.coffers, [pBot1, pBot2, pTop2, pTop1], 'domeSmooth', nrm);
+                }
+
+                for (let row = 0; row < numCofferRows; row++) {
+                    const phi1 = lerp(phiStartCoffers, phiEndCoffers, row / numCofferRows);
+                    const phi2 = lerp(phiStartCoffers, phiEndCoffers, (row + 1) / numCofferRows);
+                    const dPhi = (phi1 - phi2) * 0.16;
+                    const depthStep = 0.72 - row * 0.05;
+
+                    for (let col = 0; col < numCofferCols; col++) {
+                        const theta1 = (col / numCofferCols) * Math.PI * 2;
+                        const theta2 = ((col + 1) / numCofferCols) * Math.PI * 2;
+                        const dTheta = (theta2 - theta1) * 0.16;
+
+                        const midTheta = (theta1 + theta2) * 0.5;
+                        const midPhi = (phi1 + phi2) * 0.5;
+                        const inNormal = [
+                            -Math.sin(midPhi) * Math.cos(midTheta),
+                            -Math.cos(midPhi),
+                            -Math.sin(midPhi) * Math.sin(midTheta)
+                        ];
+
+                        const pA = domePoint(R_ROTUNDA, phi1, theta1);
+                        const pB = domePoint(R_ROTUNDA, phi1, theta2);
+                        const pC = domePoint(R_ROTUNDA, phi2, theta2);
+                        const pD = domePoint(R_ROTUNDA, phi2, theta1);
+
+                        addLine(parts.coffers, ...pA, ...pB, 'main');
+                        addLine(parts.coffers, ...pB, ...pC, 'main');
+                        addLine(parts.coffers, ...pC, ...pD, 'main');
+                        addLine(parts.coffers, ...pD, ...pA, 'main');
+
+                        const pA2 = domePoint(R_ROTUNDA + depthStep, phi1 - dPhi, theta1 + dTheta);
+                        const pB2 = domePoint(R_ROTUNDA + depthStep, phi1 - dPhi, theta2 - dTheta);
+                        const pC2 = domePoint(R_ROTUNDA + depthStep, phi2 + dPhi, theta2 - dTheta);
+                        const pD2 = domePoint(R_ROTUNDA + depthStep, phi2 + dPhi, theta1 + dTheta);
+
+                        addLine(parts.coffers, ...pA2, ...pB2, 'sub');
+                        addLine(parts.coffers, ...pB2, ...pC2, 'sub');
+                        addLine(parts.coffers, ...pC2, ...pD2, 'sub');
+                        addLine(parts.coffers, ...pD2, ...pA2, 'sub');
+
+                        addLine(parts.coffers, ...pA, ...pA2, 'faint');
+                        addLine(parts.coffers, ...pB, ...pB2, 'faint');
+                        addLine(parts.coffers, ...pC, ...pC2, 'faint');
+                        addLine(parts.coffers, ...pD, ...pD2, 'faint');
+
+                        addFace(parts.coffers, [pA, pB, pB2, pA2], 'cofferBevelLight', inNormal);
+                        addFace(parts.coffers, [pD, pC, pC2, pD2], 'cofferBevelDark', inNormal);
+                        addFace(parts.coffers, [pA, pD, pD2, pA2], 'cofferSide', inNormal);
+                        addFace(parts.coffers, [pB, pC, pC2, pB2], 'cofferSide', inNormal);
+                        addFace(parts.coffers, [pA2, pB2, pC2, pD2], 'cofferRecess', inNormal);
+                    }
+                }
+
+                // 6. BLOQUE INTERMEDIO (Avant-Corps)
+                const ibHalfW = 17.6;
+                const ibZ1 = 21.5;
+                const ibZ2 = 29.5;
+                const ibH = 26.8;
+
+                const ibCorners = [
+                    [-ibHalfW, 0, ibZ1], [ibHalfW, 0, ibZ1], [ibHalfW, 0, ibZ2], [-ibHalfW, 0, ibZ2],
+                    [-ibHalfW, ibH, ibZ1], [ibHalfW, ibH, ibZ1], [ibHalfW, ibH, ibZ2], [-ibHalfW, ibH, ibZ2]
+                ];
+                const ibEdges = [
+                    [0,1],[1,2],[2,3],[3,0],
+                    [4,5],[5,6],[6,7],[7,4],
+                    [0,4],[1,5],[2,6],[3,7]
+                ];
+                ibEdges.forEach(([a, b]) => addLine(parts.intermediateBlock, ...ibCorners[a], ...ibCorners[b], 'main'));
+
+                [-ibHalfW, ibHalfW].forEach(xSide => {
+                    addLine(parts.intermediateBlock, xSide, 11.2, ibZ1, xSide, 11.2, ibZ2, 'sub');
+                    addLine(parts.intermediateBlock, xSide, 19.8, ibZ1, xSide, 19.8, ibZ2, 'sub');
+                });
+                addLine(parts.intermediateBlock, -ibHalfW, ibH + 2.8, ibZ1 + 1.5, 0, ibH + 7.2, ibZ1 + 1.5, 'sub');
+                addLine(parts.intermediateBlock, ibHalfW, ibH + 2.8, ibZ1 + 1.5, 0, ibH + 7.2, ibZ1 + 1.5, 'sub');
+                addLine(parts.intermediateBlock, -ibHalfW, ibH + 2.8, ibZ2, 0, ibH + 7.2, ibZ2, 'main');
+                addLine(parts.intermediateBlock, ibHalfW, ibH + 2.8, ibZ2, 0, ibH + 7.2, ibZ2, 'main');
+                addLine(parts.intermediateBlock, 0, ibH + 7.2, ibZ1 + 1.5, 0, ibH + 7.2, ibZ2, 'main');
+
+                // 7. PÓRTICO OCTÁSTILO (16 COLUMNAS CORINTIAS + FRONTÓN TRIANGULAR)
+                const pHalfW = 16.8;
+                const pZStart = 29.5;
+                const pZEnd = 43.2;
+                const colBaseY = 1.4;
+                const colHeight = 14.1;
+                const colTopY = colBaseY + colHeight;
+
+                for (let step = 0; step < 3; step++) {
+                    const sy = (step / 3) * colBaseY;
+                    const pad = (2 - step) * 0.45;
+                    const x0 = -pHalfW - pad, x1 = pHalfW + pad;
+                    const z0 = pZStart, z1 = pZEnd + pad;
+                    addLine(parts.porticoColumns, x0, sy, z0, x1, sy, z0, 'sub');
+                    addLine(parts.porticoColumns, x1, sy, z0, x1, sy, z1, 'main');
+                    addLine(parts.porticoColumns, x1, sy, z1, x0, sy, z1, 'main');
+                    addLine(parts.porticoColumns, x0, sy, z1, x0, sy, z0, 'main');
+                }
+
+                const colXs = [-14.8, -10.57, -6.34, -2.11, 2.11, 6.34, 10.57, 14.8];
+                const colZs = [41.6, 36.2, 31.0];
+
+                colZs.forEach((cz, rowIdx) => {
+                    colXs.forEach((cx, colIdx) => {
+                        const isOuterRow = (rowIdx === 0);
+                        const isNaveCol = (colIdx === 0 || colIdx === 2 || colIdx === 5 || colIdx === 7);
+                        if (isOuterRow || isNaveCol) {
+                            addCylinder(parts.porticoColumns, cx, colBaseY, cz, 0.74, 0.64, colHeight, 12, 6, 'main');
+                            addLine(parts.porticoColumns, cx - 0.9, colTopY, cz - 0.9, cx + 0.9, colTopY, cz - 0.9, 'sub');
+                            addLine(parts.porticoColumns, cx + 0.9, colTopY, cz - 0.9, cx + 0.9, colTopY, cz + 0.9, 'sub');
+                            addLine(parts.porticoColumns, cx + 0.9, colTopY, cz + 0.9, cx - 0.9, colTopY, cz + 0.9, 'sub');
+                            addLine(parts.porticoColumns, cx - 0.9, colTopY, cz + 0.9, cx - 0.9, colTopY, cz - 0.9, 'sub');
+                        }
+                    });
+                });
+
+                const entTopY = colTopY + 3.4;
+                const pedPeakY = entTopY + 6.8;
+                const pedZ1 = pZStart;
+                const pedZ2 = pZEnd + 0.3;
+
+                [colTopY, colTopY + 1.3, colTopY + 2.4, entTopY].forEach((ey, idx) => {
+                    const w = (idx === 0 || idx === 3) ? 'main' : 'sub';
+                    addLine(parts.porticoPediment, -pHalfW, ey, pedZ1, pHalfW, ey, pedZ1, w);
+                    addLine(parts.porticoPediment, pHalfW, ey, pedZ1, pHalfW, ey, pedZ2, w);
+                    addLine(parts.porticoPediment, pHalfW, ey, pedZ2, -pHalfW, ey, pedZ2, w);
+                    addLine(parts.porticoPediment, -pHalfW, ey, pedZ2, -pHalfW, ey, pedZ1, w);
+                });
+
+                addLine(parts.porticoPediment, -pHalfW - 0.4, entTopY, pedZ2, 0, pedPeakY, pedZ2, 'main');
+                addLine(parts.porticoPediment, pHalfW + 0.4, entTopY, pedZ2, 0, pedPeakY, pedZ2, 'main');
+                addLine(parts.porticoPediment, -pHalfW + 1.2, entTopY + 0.45, pedZ2, 0, pedPeakY - 0.65, pedZ2, 'sub');
+                addLine(parts.porticoPediment, pHalfW - 1.2, entTopY + 0.45, pedZ2, 0, pedPeakY - 0.65, pedZ2, 'sub');
+                addLine(parts.porticoPediment, -pHalfW + 1.2, entTopY + 0.45, pedZ2, pHalfW - 1.2, entTopY + 0.45, pedZ2, 'sub');
+
+                addLine(parts.porticoPediment, -pHalfW - 0.4, entTopY, pedZ1, 0, pedPeakY, pedZ1, 'main');
+                addLine(parts.porticoPediment, pHalfW + 0.4, entTopY, pedZ1, 0, pedPeakY, pedZ1, 'main');
+                addLine(parts.porticoPediment, 0, pedPeakY, pedZ1, 0, pedPeakY, pedZ2, 'main');
+                addLine(parts.porticoPediment, -pHalfW - 0.4, entTopY, pedZ1, -pHalfW - 0.4, entTopY, pedZ2, 'main');
+                addLine(parts.porticoPediment, pHalfW + 0.4, entTopY, pedZ1, pHalfW + 0.4, entTopY, pedZ2, 'main');
+
+                for (let r = 1; r <= 5; r++) {
+                    const rz = lerp(pedZ1, pedZ2, r / 6);
+                    addLine(parts.porticoPediment, -pHalfW, entTopY, rz, 0, pedPeakY, rz, 'faint');
+                    addLine(parts.porticoPediment, pHalfW, entTopY, rz, 0, pedPeakY, rz, 'faint');
+                }
+            }
+
+            buildPantheonGeometry();
+
+            // ============================================================================
+            // MOTOR DE PROYECCIÓN HÍBRIDA (ISOMÉTRICA <-> PERSPECTIVA 3D SEGURA)
+            // ============================================================================
+            function projectPoint(pt, offset, state) {
+                const wx = pt[0] + offset[0];
+                const wy = pt[1] + offset[1];
+                const wz = pt[2] + offset[2];
+
+                const tx = wx - state.target[0];
+                const ty = wy - state.target[1];
+                const tz = wz - state.target[2];
+
+                const cosY = Math.cos(state.yaw);
+                const sinY = Math.sin(state.yaw);
+                const rx = tx * cosY - tz * sinY;
+                const rz = tx * sinY + tz * cosY;
+
+                const cosP = Math.cos(state.pitch);
+                const sinP = Math.sin(state.pitch);
+                const ry = ty * cosP - rz * sinP;
+                const rz2 = ty * sinP + rz * cosP;
+
+                const zCam = rz2 + state.dist;
+                if (zCam <= 1.2) return null;
+
+                const orthoScale = state.baseScale;
+                const fov = Math.min(width, height) * 0.90;
+                const perspScale = fov / zCam;
+                const finalScale = lerp(orthoScale, perspScale, state.perspectiveFactor);
+
+                return {
+                    x: width * 0.5 + rx * finalScale,
+                    y: height * 0.52 - ry * finalScale,
+                    depth: zCam
+                };
+            }
+
+            // ============================================================================
+            // CONTROL DE SCROLL, MIRADA LIBRE 360° (RATÓN / TÁCTIL / TECLADO)
+            // ============================================================================
+            let targetScroll = 0;
+            let currentScroll = 0;
+            let autoPlay = false;
+            let sunOrbitAuto = true;
+            let timeAccum = 0;
+
+            let userLookYaw = 0;
+            let userLookPitch = -0.36;
+            let targetLookYaw = 0;
+            let targetLookPitch = -0.36;
+            let isDraggingLook = false;
+            let dragStartX = 0;
+            let dragStartY = 0;
+
+            const keysPressed = {};
+            window.addEventListener('keydown', (e) => { keysPressed[e.code] = true; });
+            window.addEventListener('keyup', (e) => { keysPressed[e.code] = false; });
+
+            function updateScrollFromWindow() {
+                const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+                targetScroll = clamp(window.scrollY / maxScroll, 0, 1);
+            }
+
+            window.addEventListener('scroll', () => {
+                if (!autoPlay) updateScrollFromWindow();
+            }, { passive: true });
+
+            viewportStage.addEventListener('pointerdown', (e) => {
+                if (currentScroll < 0.88) return;
+                if (e.target.closest('button') || e.target.closest('aside') || e.target.closest('footer') || e.target.closest('header') || e.target.closest('nav') || e.target.closest('.hotspot-node')) {
+                    return;
+                }
+                isDraggingLook = true;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!isDraggingLook) return;
+                const dx = e.clientX - dragStartX;
+                const dy = e.clientY - dragStartY;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+
+                const sensitivity = 0.0055;
+                targetLookYaw -= dx * sensitivity;
+                targetLookPitch = clamp(targetLookPitch - dy * sensitivity, -1.38, 0.72);
+            });
+
+            window.addEventListener('pointerup', () => {
+                isDraggingLook = false;
+            });
+
+            btnCenterView.addEventListener('click', () => {
+                targetLookYaw = 0;
+                targetLookPitch = -0.36;
+            });
+
+            // Salto mediante marcadores de la barra lateral derecha
+            lessonDots.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    autoPlay = false;
+                    updateAutoPlayUI();
+                    const jumpVal = parseFloat(btn.getAttribute('data-jump')) || 0;
+                    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+                    window.scrollTo({ top: jumpVal * maxScroll, behavior: 'smooth' });
+                    targetScroll = jumpVal;
+                });
+            });
+
+            // Salto mediante clic en la pista vertical derecha
+            vProgressTrack.addEventListener('click', (e) => {
+                autoPlay = false;
+                updateAutoPlayUI();
+                const rect = vProgressTrack.getBoundingClientRect();
+                const clickRatio = clamp((e.clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+                const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+                window.scrollTo({ top: clickRatio * maxScroll, behavior: 'smooth' });
+                targetScroll = clickRatio;
+            });
+
+            const btnAutoPlay = document.getElementById('btn-autoplay');
+            function updateAutoPlayUI() {
+                document.getElementById('play-icon').textContent = autoPlay ? '❚❚' : '▶';
+                document.getElementById('play-label').textContent = autoPlay ? 'Pausar' : 'Recorrido Guiado';
+            }
+            btnAutoPlay.addEventListener('click', () => {
+                autoPlay = !autoPlay;
+                if (autoPlay && targetScroll >= 0.99) {
+                    window.scrollTo({ top: 0 });
+                    targetScroll = 0;
+                }
+                updateAutoPlayUI();
+            });
+
+            document.getElementById('btn-sun').addEventListener('click', () => {
+                sunOrbitAuto = !sunOrbitAuto;
+                document.getElementById('sun-mode').textContent = sunOrbitAuto ? 'Movimiento' : 'Fija';
+            });
+
+            document.getElementById('btn-theme').addEventListener('click', () => {
+                currentThemeIdx = (currentThemeIdx + 1) % themes.length;
+                const theme = themes[currentThemeIdx];
+                document.body.setAttribute('data-theme', theme.id);
+                document.getElementById('theme-name').textContent = theme.name;
+            });
+
+            // ============================================================================
+            // CREACIÓN Y GESTIÓN DE HOTSPOTS 3D Y CARTELAS DIDÁCTICAS CON SVG
+            // ============================================================================
+            let activeHotspotIdx = -1;
+            const hotspotElements = [];
+
+            interiorHotspots.forEach((hs, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'hotspot-node group flex items-center gap-2 focus:outline-none';
+                btn.setAttribute('aria-label', hs.title);
+                btn.innerHTML = `
+                    <span class="relative flex h-7 w-7 items-center justify-center">
+                        <span class="hotspot-pulse absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-5 w-5 bg-amber-400 border-2 border-slate-950 text-[10px] font-bold text-slate-950 items-center justify-center shadow-lg">${idx + 1}</span>
+                    </span>
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-950/88 border border-amber-300/45 text-[11px] font-mono-tech text-amber-100 whitespace-nowrap shadow-lg backdrop-blur-md group-hover:border-amber-300">
+                        ${hs.title}
+                    </span>
+                `;
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectHotspot(idx, true);
+                });
+                hotspotLayer.appendChild(btn);
+                hotspotElements.push(btn);
+            });
+
+            quickBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const idx = parseInt(btn.getAttribute('data-hs'), 10);
+                    if (!isNaN(idx)) selectHotspot(idx, true);
+                });
+            });
+
+            function selectHotspot(idx, focusCamera = true) {
+                activeHotspotIdx = idx;
+                const hs = interiorHotspots[idx];
+                hcCategory.textContent = hs.category;
+                hcTitle.textContent = hs.title;
+                hcDiagram.innerHTML = hs.svg;
+                hcM1Label.textContent = hs.m1Label;
+                hcM1Val.textContent = hs.m1Val;
+                hcM2Label.textContent = hs.m2Label;
+                hcM2Val.textContent = hs.m2Val;
+                hcDesc.textContent = hs.desc;
+                hcTrivia.textContent = hs.trivia;
+                hcIndex.textContent = `Ficha ${idx + 1} de ${interiorHotspots.length}`;
+                hotspotCard.classList.remove('hidden');
+
+                quickBtns.forEach((b, i) => {
+                    if (i === idx) {
+                        b.classList.add('bg-amber-400/20', 'border-amber-300/70', 'text-amber-200');
+                    } else {
+                        b.classList.remove('bg-amber-400/20', 'border-amber-300/70', 'text-amber-200');
+                    }
+                });
+
+                if (focusCamera) {
+                    const dx = hs.pos[0] - 0;
+                    const dy = hs.pos[1] - 2.2;
+                    const dz = hs.pos[2] - 2.0;
+                    const horizDist = Math.max(0.01, Math.hypot(dx, dz));
+                    targetLookYaw = Math.atan2(dx, -dz);
+                    targetLookPitch = clamp(-Math.atan2(dy, horizDist), -1.35, 0.65);
+                }
+            }
+
+            hcClose.addEventListener('click', () => {
+                activeHotspotIdx = -1;
+                hotspotCard.classList.add('hidden');
+                quickBtns.forEach(b => b.classList.remove('bg-amber-400/20', 'border-amber-300/70', 'text-amber-200'));
+            });
+
+            hcPrev.addEventListener('click', () => {
+                const nextIdx = (activeHotspotIdx - 1 + interiorHotspots.length) % interiorHotspots.length;
+                selectHotspot(nextIdx, true);
+            });
+
+            hcNext.addEventListener('click', () => {
+                const nextIdx = (activeHotspotIdx + 1) % interiorHotspots.length;
+                selectHotspot(nextIdx, true);
+            });
+
+            function updateHotspots3D(state) {
+                const isInside = state.fLook360 > 0.25;
+                if (!isInside) {
+                    hotspotLayer.style.display = 'none';
+                    if (!hotspotCard.classList.contains('hidden')) {
+                        hotspotCard.classList.add('hidden');
+                    }
+                    return;
+                }
+
+                hotspotLayer.style.display = 'block';
+                const opacity = clamp((state.fLook360 - 0.25) / 0.55, 0, 1);
+
+                interiorHotspots.forEach((hs, idx) => {
+                    const el = hotspotElements[idx];
+                    const proj = projectPoint(hs.pos, [0, 0, 0], state);
+                    if (!proj || proj.x < 24 || proj.x > width - 64 || proj.y < 68 || proj.y > height - 125) {
+                        el.style.opacity = '0';
+                        el.style.pointerEvents = 'none';
+                    } else {
+                        el.style.left = proj.x + 'px';
+                        el.style.top = proj.y + 'px';
+                        el.style.opacity = opacity.toFixed(2);
+                        el.style.pointerEvents = opacity > 0.5 ? 'auto' : 'none';
+                    }
+                });
+            }
+
+            // ============================================================================
+            // CÁLCULO DE ESTADO DE LA ESCENA SEGÚN EL SCROLL (0.0 -> 1.0)
+            // ============================================================================
+            function getSceneState(p, tTime) {
+                const fExplode = smoothstep(0.18, 0.35, p) * (1 - smoothstep(0.55, 0.72, p));
+                const fCutaway = smoothstep(0.45, 0.62, p) * (1 - smoothstep(0.76, 0.88, p));
+                const fSphereGuide = smoothstep(0.46, 0.60, p) * (1 - smoothstep(0.70, 0.82, p));
+                const fPerspective = smoothstep(0.58, 0.84, p);
+                const fApproach = smoothstep(0.62, 0.90, p);
+                const fInterior = smoothstep(0.84, 0.94, p);
+                const fInteriorColor = smoothstep(0.70, 0.92, p);
+                const fLook360 = smoothstep(0.88, 0.96, p);
+
+                const breath = fExplode * Math.sin(tTime * 2.1);
+
+                parts.oculusRing.offset = [0, fExplode * 34 + breath * 1.8, 0];
+                parts.domeOuter.offset = [0, fExplode * 25 + breath * 1.4, -fExplode * 4];
+                parts.coffers.offset = [0, fExplode * 13 + Math.sin(tTime * 2.1 - 0.6) * fExplode * 1.1, 0];
+                parts.intermediateBlock.offset = [0, fExplode * 4 + breath * 0.5, fExplode * 10];
+                parts.porticoPediment.offset = [0, fExplode * 14 + Math.sin(tTime * 2.1 - 1.1) * fExplode * 1.2, fExplode * 18];
+                parts.porticoColumns.offset = [0, 0, fExplode * 18];
+
+                const lateralSplit = fExplode * 7.5 + fCutaway * 14.0 + Math.abs(breath) * 0.9;
+                parts.rotundaLeft.offset = [-lateralSplit, fExplode * 2, fExplode * 3];
+                parts.rotundaRight.offset = [lateralSplit, fExplode * 2, fExplode * 3];
+                parts.rotundaCore.offset = [0, fExplode * 2, -fExplode * 6];
+                parts.floor.offset = [0, -fExplode * 3 - breath * 0.4, 0];
+
+                const idleRot = Math.sin(tTime * 0.42) * 0.11 * (1 - fPerspective);
+                const isoYaw = -0.68 + idleRot;
+                const isoPitch = 0.46 + Math.cos(tTime * 0.35) * 0.025 * (1 - fPerspective);
+
+                const yawStage3 = lerp(isoYaw, 0.0, smoothstep(0.45, 0.68, p));
+                const pitchStage3 = lerp(isoPitch, 0.14, smoothstep(0.45, 0.68, p));
+
+                const entryYaw = lerp(yawStage3, 0.0, smoothstep(0.70, 0.90, p));
+                const entryPitch = lerp(pitchStage3, -0.36, fInterior);
+
+                const finalYaw = lerp(entryYaw, userLookYaw, fLook360);
+                const finalPitch = lerp(entryPitch, userLookPitch, fLook360);
+
+                const approachTargetY = lerp(15.5, 4.5, fApproach);
+                const approachTargetZ = lerp(10.0, 2.0, fApproach);
+                const approachDist = lerp(92, 14, fApproach);
+
+                const camTargetX = 0;
+                const camTargetY = lerp(approachTargetY, 2.2, fLook360);
+                const camTargetZ = lerp(approachTargetZ, 2.0, fLook360);
+                const camDist = lerp(approachDist, 0.0, fLook360);
+                const baseScale = Math.min(width, height) * 0.0115;
+
+                const sunAngle = sunOrbitAuto ? (tTime * 0.28 + 0.65) : 0.85;
+                const sunOffsetRadius = sunOrbitAuto ? (7.8 + Math.sin(tTime * 0.19) * 2.4) : 4.8;
+                const sunSpotX = Math.cos(sunAngle) * sunOffsetRadius;
+                const sunSpotZ = Math.sin(sunAngle) * sunOffsetRadius;
+
+                const ldx = -sunSpotX;
+                const ldy = Y_OCULUS;
+                const ldz = -sunSpotZ;
+                const lLen = Math.hypot(ldx, ldy, ldz) || 1;
+
+                return {
+                    yaw: finalYaw,
+                    pitch: finalPitch,
+                    target: [camTargetX, camTargetY, camTargetZ],
+                    dist: camDist,
+                    perspectiveFactor: fPerspective,
+                    baseScale,
+                    fExplode,
+                    fCutaway,
+                    fSphereGuide,
+                    fInterior,
+                    fInteriorColor,
+                    fLook360,
+                    sunSpot: [sunSpotX, 0.05, sunSpotZ],
+                    sunDir: [ldx / lLen, ldy / lLen, ldz / lLen],
+                    time: tTime
+                };
+            }
+
+            // ============================================================================
+            // ACTUALIZACIÓN DE LA INTERFAZ DIDÁCTICA
+            // ============================================================================
+            function updateHUD(p, state) {
+                const pct = Math.round(p * 100);
+                vProgressBar.style.height = pct + '%';
+                uiScrollPct.textContent = pct + '%';
+
+                uiScrollPrompt.style.opacity = p > 0.04 ? '0' : '1';
+                uiScrollPrompt.style.pointerEvents = p > 0.04 ? 'none' : 'auto';
+
+                const isLookActive = state.fLook360 > 0.5;
+                if (isLookActive) {
+                    viewportStage.classList.add('look-mode');
+                    lookBanner.classList.remove('hidden');
+                    btnCenterView.classList.remove('hidden');
+                    interiorQuickbar.classList.remove('hidden');
+                    const degYaw = Math.round(((userLookYaw * 180 / Math.PI) % 360 + 360) % 360);
+                    const degPitch = Math.round(-userLookPitch * 180 / Math.PI);
+                    uiCamCoords.textContent = `360° · AZ ${degYaw}° · EL ${degPitch}°`;
+                } else {
+                    viewportStage.classList.remove('look-mode');
+                    lookBanner.classList.add('hidden');
+                    btnCenterView.classList.add('hidden');
+                    interiorQuickbar.classList.add('hidden');
+                    if (state.perspectiveFactor < 0.1) {
+                        uiCamCoords.textContent = 'PROY: ISOMÉTRICA';
+                    } else if (state.perspectiveFactor < 0.9) {
+                        uiCamCoords.textContent = `TRANSICIÓN: ${Math.round(state.perspectiveFactor * 100)}%`;
+                    } else {
+                        uiCamCoords.textContent = 'PROY: PERSPECTIVA 3D';
+                    }
+                }
+
+                let stageIdx = 0;
+                if (p < 0.20) {
+                    stageIdx = 0;
+                    uiStageBadge.textContent = 'LECCIÓN 01 / 05';
+                    uiStageTitle.textContent = 'Proporción Áurea y Esfera Perfecta';
+                    uiStageSubtitle.textContent = 'El diseño del Panteón parte de una geometría pura: una esfera de 43,30 metros de diámetro cabe exactamente dentro de su rotonda cilíndrica y su cúpula semiesférica.';
+                    uiStageMetric.textContent = 'ESFERA INSCRITA: Ø 43,30 m × H 43,30 m';
+                } else if (p < 0.45) {
+                    stageIdx = 1;
+                    uiStageBadge.textContent = 'LECCIÓN 02 / 05';
+                    uiStageTitle.textContent = 'Anatomía Constructiva (Despiece)';
+                    uiStageSubtitle.textContent = 'Observa cómo se articulan sus piezas independientes: el anillo de bronce del óculo, la bóveda de 140 casetones, el tambor de hormigón, el frontón y las 16 columnas monolíticas.';
+                    uiStageMetric.textContent = 'COMPONENTES: Óculo · Bóveda · Tambor · Pronaos';
+                } else if (p < 0.70) {
+                    stageIdx = 2;
+                    uiStageBadge.textContent = 'LECCIÓN 03 / 05';
+                    uiStageTitle.textContent = 'Corte Transversal e Ingeniería';
+                    uiStageSubtitle.textContent = 'Al abrir el tambor en sección transversal se revela la esfera geométrica interior y los muros de 6,15 m con arcos de descarga que contienen el empuje lateral.';
+                    uiStageMetric.textContent = 'ESPESOR DE MURO: 6,15 m con Arcos de Descarga';
+                } else if (p < 0.88) {
+                    stageIdx = 3;
+                    uiStageBadge.textContent = 'LECCIÓN 04 / 05';
+                    uiStageTitle.textContent = 'El Umbral: Del Pórtico a la Rotonda';
+                    uiStageSubtitle.textContent = 'Cruzamos las tres naves de columnas corintias de granito egipcio. La vista cambia de plano técnico a perspectiva real mientras los mármoles imperiales cobran color.';
+                    uiStageMetric.textContent = 'PRONAOS OCTÁSTILO: 16 Columnas Corintias';
+                } else {
+                    stageIdx = 4;
+                    uiStageBadge.textContent = 'LECCIÓN 05 / 05';
+                    uiStageTitle.textContent = 'El Cosmos Interior y la Luz';
+                    uiStageSubtitle.textContent = 'Ya estás en el centro del templo. Arrastra la pantalla para girar la mirada en 360°, sigue el haz solar del óculo y pulsa los 6 nodos para estudiar cada detalle.';
+                    uiStageMetric.textContent = 'EXPLORACIÓN 360° ACTIVA · 6 Fichas Técnicas';
+                }
+
+                lessonDots.forEach((btn, idx) => {
+                    if (idx === stageIdx) {
+                        btn.classList.add('bg-sky-400/25', 'border-sky-400/80', 'text-sky-200');
+                    } else {
+                        btn.classList.remove('bg-sky-400/25', 'border-sky-400/80', 'text-sky-200');
+                    }
+                });
+            }
+
+            // ============================================================================
+            // RENDERIZADO POLIGONAL ILUMINADO DEL INTERIOR
+            // ============================================================================
+            function getShadedFaceColor(face, state) {
+                const n = face.normal;
+                const L = state.sunDir;
+                const ndotl = clamp(n[0] * L[0] + n[1] * L[1] + n[2] * L[2], -1, 1);
+                const diffuse = clamp(ndotl * 0.5 + 0.5, 0, 1);
+
+                const distToSunSpot = Math.hypot(face.center[0] - state.sunSpot[0], face.center[2] - state.sunSpot[2]);
+                const spotBoost = (face.center[1] < 2.0)
+                    ? Math.exp(-(distToSunSpot * distToSunSpot) / 55) * 0.58
+                    : clamp((face.center[1] / (H_DRUM + R_ROTUNDA)) * 0.36, 0, 0.36);
+
+                const light = clamp(0.30 + diffuse * 0.52 + spotBoost, 0.16, 1.18);
+                let r = 180, g = 160, b = 135, alpha = 0.88;
+
+                switch (face.material) {
+                    case 'oculusSky':
+                        return `rgba(110, 192, 255, ${(0.95 * state.fInteriorColor).toFixed(3)})`;
+                    case 'domeSmooth':
+                        r = 216 * light; g = 190 * light; b = 154 * light; alpha = 0.90;
+                        break;
+                    case 'cofferBevelLight':
+                        r = 236 * light; g = 208 * light; b = 166 * light; alpha = 0.92;
+                        break;
+                    case 'cofferBevelDark':
+                        r = 148 * light; g = 124 * light; b = 98 * light; alpha = 0.92;
+                        break;
+                    case 'cofferSide':
+                        r = 188 * light; g = 160 * light; b = 126 * light; alpha = 0.90;
+                        break;
+                    case 'cofferRecess':
+                        r = 106 * light; g = 86 * light; b = 70 * light; alpha = 0.94;
+                        break;
+                    case 'travertineLight':
+                        r = 230 * light; g = 204 * light; b = 166 * light; alpha = 0.90;
+                        break;
+                    case 'wallMarble':
+                        r = 208 * light; g = 184 * light; b = 148 * light; alpha = 0.88;
+                        break;
+                    case 'pavonazzetto':
+                        r = 194 * light; g = 164 * light; b = 158 * light; alpha = 0.88;
+                        break;
+                    case 'gialloWall':
+                        r = 224 * light; g = 182 * light; b = 112 * light; alpha = 0.88;
+                        break;
+                    case 'apseGold':
+                        r = 232 * light; g = 188 * light; b = 104 * light; alpha = 0.92;
+                        break;
+                    case 'porphyry':
+                        r = 142 * light; g = 58 * light; b = 68 * light; alpha = 0.90;
+                        break;
+                    case 'nicheShadow':
+                        r = 72 * light; g = 60 * light; b = 54 * light; alpha = 0.92;
+                        break;
+                    case 'marbleBase':
+                        r = 178 * light; g = 164 * light; b = 146 * light; alpha = 0.85;
+                        break;
+                    case 'graniteTile':
+                        r = 132 * light; g = 136 * light; b = 144 * light; alpha = 0.90;
+                        break;
+                    case 'travertineTile':
+                        r = 218 * light; g = 198 * light; b = 168 * light; alpha = 0.90;
+                        break;
+                    case 'giallo':
+                        r = 222 * light; g = 176 * light; b = 94 * light; alpha = 0.92;
+                        break;
+                }
+
+                return `rgba(${Math.round(clamp(r, 0, 255))}, ${Math.round(clamp(g, 0, 255))}, ${Math.round(clamp(b, 0, 255))}, ${(alpha * state.fInteriorColor).toFixed(3)})`;
+            }
+
+            function renderInteriorShadedPolygons(state) {
+                if (state.fInteriorColor <= 0.02) return;
+
+                const renderList = [];
+                const interiorParts = ['floor', 'rotundaCore', 'rotundaLeft', 'rotundaRight', 'coffers', 'oculusRing'];
+
+                for (const key of interiorParts) {
+                    const part = parts[key];
+                    const offset = part.offset;
+                    const faces = part.faces;
+
+                    for (let i = 0; i < faces.length; i++) {
+                        const face = faces[i];
+                        const projPts = [];
+                        let depthSum = 0;
+                        let valid = true;
+
+                        for (let j = 0; j < face.pts.length; j++) {
+                            const p = projectPoint(face.pts[j], offset, state);
+                            if (!p) {
+                                valid = false;
+                                break;
+                            }
+                            projPts.push(p);
+                            depthSum += p.depth;
+                        }
+
+                        if (!valid || projPts.length < 3) continue;
+
+                        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                        for (let j = 0; j < projPts.length; j++) {
+                            if (projPts[j].x < minX) minX = projPts[j].x;
+                            if (projPts[j].x > maxX) maxX = projPts[j].x;
+                            if (projPts[j].y < minY) minY = projPts[j].y;
+                            if (projPts[j].y > maxY) maxY = projPts[j].y;
+                        }
+                        if (maxX < -160 || minX > width + 160 || maxY < -160 || minY > height + 160) continue;
+
+                        renderList.push({
+                            projPts,
+                            avgDepth: depthSum / projPts.length,
+                            face
+                        });
+                    }
+                }
+
+                renderList.sort((a, b) => b.avgDepth - a.avgDepth);
+
+                ctx.save();
+                ctx.lineJoin = 'round';
+                for (let i = 0; i < renderList.length; i++) {
+                    const item = renderList[i];
+                    const pts = item.projPts;
+                    ctx.beginPath();
+                    ctx.moveTo(pts[0].x, pts[0].y);
+                    for (let j = 1; j < pts.length; j++) {
+                        ctx.lineTo(pts[j].x, pts[j].y);
+                    }
+                    ctx.closePath();
+                    ctx.fillStyle = getShadedFaceColor(item.face, state);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // ============================================================================
+            // EJES CAD, ESFERA INSCRITA, GUÍAS DE DESPIECE Y HAZ SOLAR DEL ÓCULO
+            // ============================================================================
+            function drawCADOriginAxis(state, theme) {
+                const axisLen = 36;
+                const p0 = projectPoint([0, 0, 0], [0, 0, 0], state);
+                const px1 = projectPoint([-axisLen, 0, 0], [0, 0, 0], state);
+                const px2 = projectPoint([axisLen, 0, 0], [0, 0, 0], state);
+                const pz1 = projectPoint([0, 0, -axisLen], [0, 0, 0], state);
+                const pz2 = projectPoint([0, 0, axisLen + 18], [0, 0, 0], state);
+
+                if (!p0 || !px1 || !px2 || !pz1 || !pz2) return;
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0.12, 1 - state.fInteriorColor * 0.8);
+                ctx.setLineDash([4, 6]);
+                ctx.strokeStyle = theme.secondary;
+                ctx.lineWidth = 0.8;
+                ctx.beginPath();
+                ctx.moveTo(px1.x, px1.y);
+                ctx.lineTo(px2.x, px2.y);
+                ctx.moveTo(pz1.x, pz1.y);
+                ctx.lineTo(pz2.x, pz2.y);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawInscribedSphereGuide(state) {
+                if (state.fSphereGuide <= 0.03) return;
+                ctx.save();
+                ctx.globalAlpha = state.fSphereGuide * 0.72;
+                ctx.setLineDash([3, 4]);
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 1.0;
+                ctx.beginPath();
+                const lines = parts.inscribedSphere.lines;
+                for (let i = 0; i < lines.length; i++) {
+                    const p1 = projectPoint(lines[i].p1, [0, 0, 0], state);
+                    const p2 = projectPoint(lines[i].p2, [0, 0, 0], state);
+                    if (p1 && p2) {
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                    }
+                }
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawExplosionGuides(state, theme) {
+                ctx.save();
+                ctx.setLineDash([3, 5]);
+                ctx.strokeStyle = theme.highlight;
+                ctx.lineWidth = 0.95;
+                ctx.globalAlpha = state.fExplode * 0.68;
+
+                const verticalPairs = [
+                    { pt: [0, Y_OCULUS, 0], offA: parts.coffers.offset, offB: parts.oculusRing.offset },
+                    { pt: [0, H_DRUM + R_ROTUNDA, 0], offA: parts.floor.offset, offB: parts.domeOuter.offset },
+                    { pt: [-R_ROTUNDA, H_DRUM, 0], offA: parts.rotundaLeft.offset, offB: parts.coffers.offset },
+                    { pt: [R_ROTUNDA, H_DRUM, 0], offA: parts.rotundaRight.offset, offB: parts.coffers.offset },
+                    { pt: [-14.8, 15.5, 41.6], offA: parts.porticoColumns.offset, offB: parts.porticoPediment.offset },
+                    { pt: [14.8, 15.5, 41.6], offA: parts.porticoColumns.offset, offB: parts.porticoPediment.offset }
+                ];
+
+                ctx.beginPath();
+                verticalPairs.forEach(pair => {
+                    const pA = projectPoint(pair.pt, pair.offA, state);
+                    const pB = projectPoint(pair.pt, pair.offB, state);
+                    if (pA && pB) {
+                        ctx.moveTo(pA.x, pA.y);
+                        ctx.lineTo(pB.x, pB.y);
+                    }
+                });
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawOculusLight(state) {
+                const intensity = state.fInteriorColor;
+                if (intensity <= 0.03) return;
+
+                ctx.save();
+                const topCenter3D = [0, Y_OCULUS, 0];
+                const botCenter3D = state.sunSpot;
+                const topCenter = projectPoint(topCenter3D, [0, 0, 0], state);
+
+                if (topCenter) {
+                    const oculusRimPt = projectPoint([R_OCULUS, Y_OCULUS, 0], [0, 0, 0], state);
+                    const oculusScreenR = oculusRimPt
+                        ? Math.max(26, Math.hypot(oculusRimPt.x - topCenter.x, oculusRimPt.y - topCenter.y))
+                        : 48;
+
+                    const bloomGrad = ctx.createRadialGradient(
+                        topCenter.x, topCenter.y, oculusScreenR * 0.25,
+                        topCenter.x, topCenter.y, oculusScreenR * 3.4
+                    );
+                    bloomGrad.addColorStop(0, `rgba(255, 250, 230, ${(0.82 * intensity).toFixed(3)})`);
+                    bloomGrad.addColorStop(0.35, `rgba(255, 224, 155, ${(0.36 * intensity).toFixed(3)})`);
+                    bloomGrad.addColorStop(1, 'rgba(255, 210, 130, 0)');
+                    ctx.fillStyle = bloomGrad;
+                    ctx.beginPath();
+                    ctx.arc(topCenter.x, topCenter.y, oculusScreenR * 3.4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.globalCompositeOperation = 'screen';
+                const beamSegments = 24;
+                const spotRadius = R_OCULUS * 1.50;
+
+                for (let layer = 0; layer < 2; layer++) {
+                    const scaleTop = layer === 0 ? 1.0 : 0.65;
+                    const scaleBot = layer === 0 ? 1.0 : 0.72;
+                    const layerAlpha = (layer === 0 ? 0.16 : 0.22) * intensity;
+
+                    for (let i = 0; i < beamSegments; i++) {
+                        const a1 = (i / beamSegments) * Math.PI * 2 + state.time * 0.08;
+                        const a2 = ((i + 1) / beamSegments) * Math.PI * 2 + state.time * 0.08;
+
+                        const t1 = projectPoint([Math.cos(a1) * R_OCULUS * scaleTop, Y_OCULUS, Math.sin(a1) * R_OCULUS * scaleTop], [0, 0, 0], state);
+                        const t2 = projectPoint([Math.cos(a2) * R_OCULUS * scaleTop, Y_OCULUS, Math.sin(a2) * R_OCULUS * scaleTop], [0, 0, 0], state);
+                        const b1 = projectPoint([botCenter3D[0] + Math.cos(a1) * spotRadius * scaleBot, 0.05, botCenter3D[2] + Math.sin(a1) * spotRadius * scaleBot], [0, 0, 0], state);
+                        const b2 = projectPoint([botCenter3D[0] + Math.cos(a2) * spotRadius * scaleBot, 0.05, botCenter3D[2] + Math.sin(a2) * spotRadius * scaleBot], [0, 0, 0], state);
+
+                        if (t1 && t2 && b1 && b2) {
+                            ctx.beginPath();
+                            ctx.moveTo(t1.x, t1.y);
+                            ctx.lineTo(t2.x, t2.y);
+                            ctx.lineTo(b2.x, b2.y);
+                            ctx.lineTo(b1.x, b1.y);
+                            ctx.closePath();
+                            ctx.fillStyle = `rgba(255, 232, 175, ${layerAlpha.toFixed(3)})`;
+                            ctx.fill();
+                        }
+                    }
+                }
+
+                // Rayos crepusculares
+                ctx.strokeStyle = `rgba(255, 245, 210, ${(0.28 * intensity).toFixed(3)})`;
+                ctx.lineWidth = 1.05;
+                ctx.beginPath();
+                const rayCount = 16;
+                for (let i = 0; i < rayCount; i++) {
+                    const a = (i / rayCount) * Math.PI * 2 + state.time * 0.12;
+                    const pTop = projectPoint([Math.cos(a) * R_OCULUS, Y_OCULUS, Math.sin(a) * R_OCULUS], [0, 0, 0], state);
+                    const pBot = projectPoint([botCenter3D[0] + Math.cos(a) * spotRadius, 0.05, botCenter3D[2] + Math.sin(a) * spotRadius], [0, 0, 0], state);
+                    if (pTop && pBot) {
+                        ctx.moveTo(pTop.x, pTop.y);
+                        ctx.lineTo(pBot.x, pBot.y);
+                    }
+                }
+                ctx.stroke();
+
+                // Disco solar proyectado en el suelo
+                const spotPts = [];
+                for (let i = 0; i < 32; i++) {
+                    const a = (i / 32) * Math.PI * 2;
+                    const sp = projectPoint([
+                        botCenter3D[0] + Math.cos(a) * spotRadius,
+                        0.06,
+                        botCenter3D[2] + Math.sin(a) * spotRadius
+                    ], [0, 0, 0], state);
+                    if (sp) spotPts.push(sp);
+                }
+                if (spotPts.length > 3) {
+                    ctx.beginPath();
+                    ctx.moveTo(spotPts[0].x, spotPts[0].y);
+                    for (let i = 1; i < spotPts.length; i++) ctx.lineTo(spotPts[i].x, spotPts[i].y);
+                    ctx.closePath();
+                    ctx.fillStyle = `rgba(255, 240, 190, ${(0.48 * intensity).toFixed(3)})`;
+                    ctx.fill();
+                    ctx.strokeStyle = `rgba(255, 250, 225, ${(0.65 * intensity).toFixed(3)})`;
+                    ctx.lineWidth = 1.4;
+                    ctx.stroke();
+                }
+
+                // Partículas de polvo en suspensión dentro del foco de luz
+                for (let i = 0; i < dustParticles.length; i++) {
+                    const ptcl = dustParticles[i];
+                    const tAnim = (ptcl.t + state.time * ptcl.speed) % 1;
+                    const curY = lerp(Y_OCULUS - 0.5, 0.4, tAnim);
+                    const curR = lerp(R_OCULUS * 0.9, spotRadius * 0.92, tAnim) * ptcl.radiusFrac;
+                    const cx = lerp(0, botCenter3D[0], tAnim) + Math.cos(ptcl.angle + state.time * 0.4 + ptcl.wobblePhase) * curR;
+                    const cz = lerp(0, botCenter3D[2], tAnim) + Math.sin(ptcl.angle + state.time * 0.4 + ptcl.wobblePhase) * curR;
+
+                    const projP = projectPoint([cx, curY, cz], [0, 0, 0], state);
+                    if (projP) {
+                        const twinkle = 0.45 + 0.55 * Math.sin(state.time * 3.2 + ptcl.wobblePhase);
+                        ctx.fillStyle = `rgba(255, 248, 220, ${(twinkle * 0.85 * intensity).toFixed(3)})`;
+                        ctx.beginPath();
+                        ctx.arc(projP.x, projP.y, ptcl.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                ctx.restore();
+            }
+
+            // ============================================================================
+            // BUCLE PRINCIPAL DE ANIMACIÓN Y RENDERIZADO
+            // ============================================================================
+            let lastTime = performance.now();
+
+            function render(now) {
+                try {
+                    const dt = Math.min((now - lastTime) / 1000, 0.05);
+                    lastTime = now;
+                    timeAccum += dt;
+
+                    if (autoPlay) {
+                        targetScroll += dt * 0.052;
+                        if (targetScroll >= 1.0) {
+                            targetScroll = 1.0;
+                            autoPlay = false;
+                            updateAutoPlayUI();
+                        }
+                        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+                        window.scrollTo(0, targetScroll * maxScroll);
+                    }
+
+                    currentScroll += (targetScroll - currentScroll) * Math.min(1, dt * 8.5);
+                    if (Math.abs(targetScroll - currentScroll) < 0.0001) {
+                        currentScroll = targetScroll;
+                    }
+
+                    if (currentScroll >= 0.88) {
+                        const turnSpeed = 1.65 * dt;
+                        if (keysPressed['ArrowLeft'] || keysPressed['KeyA']) targetLookYaw -= turnSpeed;
+                        if (keysPressed['ArrowRight'] || keysPressed['KeyD']) targetLookYaw += turnSpeed;
+                        if (keysPressed['ArrowUp'] || keysPressed['KeyW']) targetLookPitch = clamp(targetLookPitch - turnSpeed * 0.8, -1.38, 0.72);
+                        if (keysPressed['ArrowDown'] || keysPressed['KeyS']) targetLookPitch = clamp(targetLookPitch + turnSpeed * 0.8, -1.38, 0.72);
+                    } else {
+                        targetLookYaw = 0;
+                        targetLookPitch = -0.36;
+                    }
+
+                    userLookYaw += (targetLookYaw - userLookYaw) * Math.min(1, dt * 10);
+                    userLookPitch += (targetLookPitch - userLookPitch) * Math.min(1, dt * 10);
+
+                    const state = getSceneState(currentScroll, timeAccum);
+                    updateHUD(currentScroll, state);
+                    updateHotspots3D(state);
+
+                    ctx.clearRect(0, 0, width, height);
+                    const theme = themes[currentThemeIdx];
+
+                    if (state.fInteriorColor > 0.02) {
+                        ctx.save();
+                        const ambGrad = ctx.createRadialGradient(
+                            width * 0.5, height * 0.35, 10,
+                            width * 0.5, height * 0.5, Math.max(width, height) * 0.78
+                        );
+                        ambGrad.addColorStop(0, `rgba(255, 224, 168, ${(0.22 * state.fInteriorColor).toFixed(3)})`);
+                        ambGrad.addColorStop(0.55, `rgba(115, 78, 44, ${(0.18 * state.fInteriorColor).toFixed(3)})`);
+                        ambGrad.addColorStop(1, `rgba(14, 11, 9, ${(0.48 * state.fInteriorColor).toFixed(3)})`);
+                        ctx.fillStyle = ambGrad;
+                        ctx.fillRect(0, 0, width, height);
+                        ctx.restore();
+                    }
+
+                    drawCADOriginAxis(state, theme);
+
+                    // Relleno arquitectónico 3D iluminado
+                    renderInteriorShadedPolygons(state);
+
+                    // Renderizado alámbrico
+                    const partKeys = [
+                        'floor',
+                        'rotundaCore',
+                        'rotundaLeft',
+                        'rotundaRight',
+                        'domeOuter',
+                        'coffers',
+                        'oculusRing',
+                        'intermediateBlock',
+                        'porticoColumns',
+                        'porticoPediment'
+                    ];
+
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+
+                    const wireFade = 1 - state.fInteriorColor * 0.48;
+                    const batchFaint = [];
+                    const batchSub = [];
+                    const batchMain = [];
+                    const pulsePoints = [];
+
+                    for (const key of partKeys) {
+                        const part = parts[key];
+                        const offset = part.offset;
+                        const lines = part.lines;
+
+                        for (let i = 0; i < lines.length; i++) {
+                            const line = lines[i];
+                            const proj1 = projectPoint(line.p1, offset, state);
+                            const proj2 = projectPoint(line.p2, offset, state);
+
+                            if (!proj1 || !proj2) continue;
+
+                            if ((proj1.x < -160 && proj2.x < -160) || (proj1.x > width + 160 && proj2.x > width + 160) ||
+                                (proj1.y < -160 && proj2.y < -160) || (proj1.y > height + 160 && proj2.y > height + 160)) {
+                                continue;
+                            }
+
+                            if (line.weight === 'main') {
+                                batchMain.push(proj1.x, proj1.y, proj2.x, proj2.y);
+                                if (i % 19 === 0 && state.fInteriorColor < 0.7) {
+                                    const pulseT = (timeAccum * 0.65 + i * 0.13) % 1;
+                                    pulsePoints.push(
+                                        lerp(proj1.x, proj2.x, pulseT),
+                                        lerp(proj1.y, proj2.y, pulseT)
+                                    );
+                                }
+                            } else if (line.weight === 'sub') {
+                                batchSub.push(proj1.x, proj1.y, proj2.x, proj2.y);
+                            } else {
+                                batchFaint.push(proj1.x, proj1.y, proj2.x, proj2.y);
+                            }
+                        }
+                    }
+
+                    ctx.save();
+                    ctx.globalAlpha = wireFade;
+
+                    ctx.beginPath();
+                    ctx.strokeStyle = theme.faint;
+                    ctx.lineWidth = 0.65;
+                    for (let i = 0; i < batchFaint.length; i += 4) {
+                        ctx.moveTo(batchFaint[i], batchFaint[i + 1]);
+                        ctx.lineTo(batchFaint[i + 2], batchFaint[i + 3]);
+                    }
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.strokeStyle = theme.secondary;
+                    ctx.lineWidth = 0.95;
+                    for (let i = 0; i < batchSub.length; i += 4) {
+                        ctx.moveTo(batchSub[i], batchSub[i + 1]);
+                        ctx.lineTo(batchSub[i + 2], batchSub[i + 3]);
+                    }
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.strokeStyle = state.fInteriorColor > 0.5 ? 'rgba(255, 232, 195, 0.50)' : theme.primary;
+                    ctx.lineWidth = 1.25;
+                    for (let i = 0; i < batchMain.length; i += 4) {
+                        ctx.moveTo(batchMain[i], batchMain[i + 1]);
+                        ctx.lineTo(batchMain[i + 2], batchMain[i + 3]);
+                    }
+                    ctx.stroke();
+
+                    if (pulsePoints.length > 0) {
+                        ctx.fillStyle = theme.highlight;
+                        for (let i = 0; i < pulsePoints.length; i += 2) {
+                            ctx.beginPath();
+                            ctx.arc(pulsePoints[i], pulsePoints[i + 1], 1.7, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                    ctx.restore();
+
+                    if (state.fSphereGuide > 0.03) {
+                        drawInscribedSphereGuide(state);
+                    }
+
+                    if (state.fExplode > 0.05) {
+                        drawExplosionGuides(state, theme);
+                    }
+
+                    if (state.fInteriorColor > 0.04) {
+                        drawOculusLight(state);
+                    }
+                } catch (err) {
+                    console.error('Error en renderizado:', err);
+                }
+
+                requestAnimationFrame(render);
+            }
+
+            updateScrollFromWindow();
+            requestAnimationFrame(render);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initPantheonMuseum);
+        } else {
+            initPantheonMuseum();
+        }
+    })();
+    </script>
+</body>
+</html>
